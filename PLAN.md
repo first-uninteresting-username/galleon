@@ -15,6 +15,10 @@ Galleon is an Android gallery with one built-in editor for both photos and scree
 - **Re-editing:** edits made in Galleon can be reopened and changed
 - **Screenshots:** the system's screenshot edit button can open Galleon
 
+### After the first release
+
+- **Video editing:** cut, join, crop, turn and mute videos, and convert them to a common format or a smaller size. See milestone 7.
+
 ### Not in the first release
 
 AI tools, RAW development, curves and masks, video editing, cloud sync, a locked folder, stitching screenshots, a notification after each screenshot.
@@ -120,6 +124,25 @@ Limits to state in the app:
 - If the source of a copy is deleted, the copy can only be edited as a flat image.
 - Blurred or pixelated text can sometimes be recovered. Solid fill is the default for hiding things.
 
+### Video editing
+
+Planned for milestone 7. It uses Media3 Transformer, which works offline, and has its own edit document, because a video edit is a list of clips:
+
+```text
+VideoDocument
+  version
+  clips         source, start, end, crop, quarter turns, flip, muted
+  output        format, resolution, HDR or standard
+```
+
+- Cutting splits a clip in two. Removing a middle part is two cuts and a delete, so trimming, cutting and joining all work on the same list.
+- When joined videos differ in shape, the first clip sets the frame and the others are fitted inside it with black bars. A clip without sound gets silence.
+- Media3 can't join HDR and standard clips if the first is HDR, nor turn standard clips into HDR. A mixed video is therefore saved as standard, and Galleon says so.
+- Conversion offers MP4 with H.264, which plays nearly everywhere, or H.265, which is smaller; the original resolution, 1080p or 720p; and HDR to standard. Only what the phone can encode is shown.
+- Video and sound are copied without re-encoding where the edit allows it.
+- Always saved as a copy. Backups for overwriting could take gigabytes.
+- The save shows progress, can be cancelled, continues when the app is left, and checks for free space first.
+
 ### Screenshot entry
 
 System UI sends `ACTION_EDIT` with an `image/png` URI and read and write access. Newer Android versions add the extra `edit_source = "screenshot"`.
@@ -195,6 +218,26 @@ Crop and markup offer screen reader actions in place of gestures. The translatio
 
 **Done when:** a signed release is on GitHub.
 
+### 7. Video editing
+Starts after the release in milestone 6.
+
+**Test the risks first**, in throwaway code on the phone, with newly recorded clips:
+1. Cuts land on the chosen frame, and how long they take with and without re-encoding.
+2. HDR survives a cut and a crop, and converts to standard without looking washed out.
+3. Clips with different sizes, frame rates and sound join with picture and sound in sync.
+4. The preview plays across cuts smoothly. Media3's player for this, `CompositionPlayer`, is still experimental; an ExoPlayer playlist is the alternative.
+5. Date and location can be written to the result.
+
+Then, in this order:
+1. **Cut:** timeline with thumbnails, split, delete, trim, mute, undo and redo, save as copy. Opened from the viewer and from other apps.
+2. **Join:** select several videos in the gallery, or add more in the editor, and reorder them.
+3. **Convert:** format, resolution, and HDR to standard, with an estimated file size.
+4. **Crop, turn and flip** for each clip, using the photo editor's crop math.
+
+Not included: filters, drawing on video, music, transitions, speed changes, GIF, and saving only the sound.
+
+**Done when:** clips from different sources join with sound in sync, a cancelled or failed save leaves no file behind, and every timeline gesture has a button alternative.
+
 ## Testing
 
 | Level | Covers |
@@ -216,3 +259,5 @@ Test images include every EXIF orientation, transparency, wide color, HDR, very 
 | Overwriting damages an original | Backup first, checked temporary file, copy as the default |
 | Edit history loses track of a file whose MediaStore ID changes | Also compare name, size and date; fall back to editing it as a flat image |
 | GPU differences between phones | Reference tests with a small tolerance, plus checks on the phone |
+| Video export differs between phones, because each has its own encoders | Offer only what the phone reports, check the finished file, and explain failures |
+| Media3's editing parts are still changing | Keep them behind one class in `:editor`; update Media3 deliberately |
