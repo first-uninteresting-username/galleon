@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Edit videos: cut, trim, mute, crop, turn and flip, and change the speed
 - Join several videos: select them in the gallery and tap Join videos

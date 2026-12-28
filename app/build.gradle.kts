@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.first_uninteresting_username.galleon"
         minSdk = 33
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appName"] = "Galleon"
         resValue("color", "ic_launcher_background", "#12395B")

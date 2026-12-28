@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestones 6 to 9 are built, 2026-12-28; video editing is not released yet. Versions so far are signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, the screenshot edit button, and video editing with real recordings, including HDR and 4K.
+Status: milestones 6 to 9 are built, 2026-12-28; video editing ships in 0.3.0. Versions so far are signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, the screenshot edit button, and video editing with real recordings, including HDR and 4K.
 
 ## Goal
 
@@ -17,7 +17,7 @@ Galleon is an Android gallery with one built-in editor for both photos and scree
 
 ### After the first release
 
-- **Video editing:** built, not yet released. Cut, join, crop, turn and mute videos, and convert them to a common format, a smaller size, a GIF or only the sound. Change speed, apply filters and adjustments, draw and write on videos, and add music and fades. See milestones 7 to 9.
+- **Video editing:** built, ships in 0.3.0. Cut, join, crop, turn and mute videos, and convert them to a common format, a smaller size, a GIF or only the sound. Change speed, apply filters and adjustments, draw and write on videos, and add music and fades. See milestones 7 to 9.
 
 ### Not in the first release
 
