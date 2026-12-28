@@ -17,7 +17,7 @@ Galleon is an Android gallery with one built-in editor for both photos and scree
 
 ### After the first release
 
-- **Video editing:** cut, join, crop, turn and mute videos, and convert them to a common format or a smaller size. See milestone 7.
+- **Video editing:** cut, join, crop, turn and mute videos, and convert them to a common format, a smaller size, a GIF or only the sound. Change speed, apply filters and adjustments, draw and write on videos, and add music and transitions. See milestones 7 to 9.
 
 ### Not in the first release
 
@@ -126,12 +126,15 @@ Limits to state in the app:
 
 ### Video editing
 
-Planned for milestone 7. It uses Media3 Transformer, which works offline, and has its own edit document, because a video edit is a list of clips:
+Planned for milestones 7 to 9. It uses Media3 Transformer, which works offline, and has its own edit document, because a video edit is a list of clips:
 
 ```text
 VideoDocument
   version
-  clips         source, start, end, crop, quarter turns, flip, muted
+  clips         source, start, end, crop, quarter turns, flip, speed, volume, adjustments, filter
+  transitions   kind and length, between two clips
+  marks         the photo editor's marks, each with a start and end time
+  music         source, start, end, volume, fades
   output        format, resolution, HDR or standard
 ```
 
@@ -140,6 +143,12 @@ VideoDocument
 - Media3 can't join HDR and standard clips if the first is HDR, nor turn standard clips into HDR. A mixed video is therefore saved as standard, and Galleon says so.
 - Conversion offers MP4 with H.264, which plays nearly everywhere, or H.265, which is smaller; the original resolution, 1080p or 720p; and HDR to standard. Only what the phone can encode is shown.
 - Video and sound are copied without re-encoding where the edit allows it.
+- Saving only the sound writes an M4A file to the Music folder.
+- Android can't write GIFs, so Galleon needs its own small encoder. GIFs have at most 256 colors per frame and get large quickly, so length, size and frame rate are limited, and the estimated size is shown.
+- Filters and adjustments use the photo editor's values. Its shader is AGSL and Media3 needs OpenGL, so the shader is ported, and tests compare both.
+- Drawings, shapes and text stay in one place on the picture for the time they are shown. Solid, blurred and pixelated areas do too: they don't follow a moving subject, and Galleon says so.
+- Music is chosen with the system's file picker, so no new permission is needed. Galleon comes with no music.
+- Media3 can't crossfade picture or sound. Fading through black or white works on each clip separately and comes first. A real crossfade needs two videos decoded at once and our own blending.
 - Always saved as a copy. Backups for overwriting could take gigabytes.
 - The save shows progress, can be cancelled, continues when the app is left, and checks for free space first.
 
@@ -218,7 +227,7 @@ Crop and markup offer screen reader actions in place of gestures. The translatio
 
 **Done when:** a signed release is on GitHub.
 
-### 7. Video editing
+### 7. Video: cut, join and convert
 Starts after the release in milestone 6.
 
 **Test the risks first**, in throwaway code on the phone, with newly recorded clips:
@@ -231,12 +240,26 @@ Starts after the release in milestone 6.
 Then, in this order:
 1. **Cut:** timeline with thumbnails, split, delete, trim, mute, undo and redo, save as copy. Opened from the viewer and from other apps.
 2. **Join:** select several videos in the gallery, or add more in the editor, and reorder them.
-3. **Convert:** format, resolution, and HDR to standard, with an estimated file size.
+3. **Convert:** format, resolution, HDR to standard, and only the sound, with an estimated file size.
 4. **Crop, turn and flip** for each clip, using the photo editor's crop math.
-
-Not included: filters, drawing on video, music, transitions, speed changes, GIF, and saving only the sound.
+5. **Speed** for each clip, from a quarter to four times, keeping the pitch of the sound.
+6. **GIF** from a short selection.
 
 **Done when:** clips from different sources join with sound in sync, a cancelled or failed save leaves no file behind, and every timeline gesture has a button alternative.
+
+### 8. Video: color and markup
+**Test the risk first:** the ported shader matches the photo editor, also with HDR, and the preview stays smooth at 4K.
+
+Then: adjustments and filters for one clip or all, press-to-compare, and the markup tools with a start and end time for each item.
+
+**Done when:** a frame of an exported video matches the same edit made to a photo within a small tolerance, and solid-filled areas contain none of the original pixels while they are shown.
+
+### 9. Video: music and transitions
+**Test the risk first:** whether two overlapping clips can be blended in both preview and export. If not, only fades through black or white are offered.
+
+Then: background music with trimming, volume, fades and looping, volume for each clip, fades, and crossfades if the test succeeds.
+
+**Done when:** music stays in sync through cuts, speed changes and transitions, and the preview matches the saved video.
 
 ## Testing
 
