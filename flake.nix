@@ -37,6 +37,8 @@
             pkgs.jdk21
             android.androidsdk
           ];
+          # Tells dev.sh that it is already in a shell with the emulator.
+          GALLEON_DEV_SHELL = withEmulator;
           JAVA_HOME = pkgs.jdk21.home;
           ANDROID_HOME = sdk;
           # GitHub runners preset this, and Gradle rejects two different paths.

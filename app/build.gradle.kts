@@ -5,6 +5,14 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.compose.multiplatform) apply false
+    alias(libs.plugins.compose.hot.reload) apply false
+}
+
+// Experimental, so only dev.sh turns it on. Normal and release builds never include it.
+if (providers.gradleProperty("hotReload").isPresent) {
+    apply(plugin = libs.plugins.compose.multiplatform.get().pluginId)
+    apply(plugin = libs.plugins.compose.hot.reload.get().pluginId)
 }
 
 android {

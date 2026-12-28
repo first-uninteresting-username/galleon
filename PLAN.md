@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 1 is built, 2026-12-28. Its CI workflow has not run on GitHub yet.
+Status: milestone 1 is complete, 2026-12-28.
 
 ## Goal
 
@@ -48,7 +48,7 @@ Latest stable versions on 2026-12-28. The build, UI and navigation versions are 
 | Drawing | Ink 1.0.0, if it passes the test in milestone 5 |
 | Metadata | ExifInterface 1.4.2 |
 
-Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools.
+Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` opens the app in an emulator and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
 
 ## Architecture
 
