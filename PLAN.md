@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 1 is complete, 2026-12-28.
+Status: milestone 2 is built, 2026-12-28. Scrolling and Storage Scopes still need checking on the phone.
 
 ## Goal
 
@@ -33,14 +33,14 @@ AI tools, RAW development, curves and masks, video editing, cloud sync, a locked
 
 ## Technology
 
-Latest stable versions on 2026-12-28. The build, UI and navigation versions are in use and work together; recheck the others when they are added.
+Latest stable versions on 2026-12-28. The versions for everything up to Video, and for Settings, are in use and work together; recheck the others when they are added.
 
 | Purpose | Choice |
 |---|---|
 | Build | Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.5.0 |
 | UI | Compose BOM 2026.12.00, Material3 1.5.0, Adaptive 1.3.0 |
 | Navigation | Navigation 3 1.2.2 |
-| Thumbnails | Coil 3.7.0, without its network modules |
+| Thumbnails | Coil 3.7.0, without its network modules, showing the previews that Android keeps |
 | Zooming large photos | Telephoto 0.19.0 |
 | Video | Media3 ExoPlayer 1.11.2 |
 | Edit history | Room 3.0.3, kotlinx.serialization 1.13.0 |
@@ -125,11 +125,12 @@ System UI sends `ACTION_EDIT` with an `image/png` URI and read and write access.
 | Area | Material 3 Expressive elements |
 |---|---|
 | Theme | Dynamic color, expressive motion scheme, emphasized typography |
-| Gallery grid | Pinch to change density, shape change on selection, floating toolbar for selection actions |
+| Gallery grid | Pinch to change density, with small sizes grouped by month; hold and drag to select; a fast-scroll handle with the month; shape change on selection, floating toolbar for selection actions |
 | Navigation | Short navigation bar on phones, navigation rail on wide screens |
 | Viewer | Shared transition from the grid, floating toolbar, controls that hide on tap |
 | Editor | Neutral dark surroundings so colors are judged fairly, connected button group for modes, floating toolbar for tools |
 | Saving | Split button: "Save copy" with "Overwrite" in its menu |
+| Video | Shape-changing play button, and a seek bar that waves during playback |
 | Progress | Expressive loading and wavy progress indicators |
 
 The bouncy motion is for controls only. Image position, crop handles and sliders follow the finger exactly. Animations respect the system's reduced-motion setting, and every gesture has a button alternative.
@@ -180,6 +181,8 @@ TalkBack, large text, tablet and foldable layouts, translations setup, performan
 | Unit tests | Edit model, geometry math, undo, document version upgrades |
 | Emulator tests | MediaStore changes, intents, saving, metadata, shader reference images |
 | On the phone | Screenshot button, Storage Scopes, HDR, drawing latency, scrolling |
+
+CI runs the unit tests. The emulator tests run on a connected emulator with `./gradlew connectedDebugAndroidTest`.
 
 Test images include every EXIF orientation, transparency, wide color, HDR, very large and very long images, and damaged files.
 

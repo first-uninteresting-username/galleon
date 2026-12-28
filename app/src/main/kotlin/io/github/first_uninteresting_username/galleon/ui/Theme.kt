@@ -11,10 +11,10 @@ import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GalleonTheme(content: @Composable () -> Unit) {
+fun GalleonTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val context = LocalContext.current
     MaterialExpressiveTheme(
-        colorScheme = if (isSystemInDarkTheme()) {
+        colorScheme = if (dark) {
             dynamicDarkColorScheme(context)
         } else {
             dynamicLightColorScheme(context)

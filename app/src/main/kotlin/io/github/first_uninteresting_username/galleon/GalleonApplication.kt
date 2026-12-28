@@ -1,0 +1,20 @@
+package io.github.first_uninteresting_username.galleon
+
+import android.app.Application
+import android.content.Context
+import androidx.datastore.preferences.preferencesDataStore
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import io.github.first_uninteresting_username.galleon.media.MediaRepository
+import io.github.first_uninteresting_username.galleon.ui.ThumbnailFetcher
+
+private val Context.preferences by preferencesDataStore("settings")
+
+class GalleonApplication : Application(), SingletonImageLoader.Factory {
+    val mediaRepository by lazy { MediaRepository(contentResolver) }
+    val settings by lazy { AppSettings(preferences) }
+
+    override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
+        .components { add(ThumbnailFetcher.Factory(contentResolver)) }
+        .build()
+}
