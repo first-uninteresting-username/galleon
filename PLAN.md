@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: planning, 2026-12-28. No app code has been written.
+Status: milestone 1 is built, 2026-12-28. Its CI workflow has not run on GitHub yet.
 
 ## Goal
 
@@ -22,23 +22,18 @@ AI tools, RAW development, curves and masks, video editing, cloud sync, a locked
 
 | Topic | Decision |
 |---|---|
-| Android version | 13 and later (`minSdk 33`), targeting SDK 37 |
+| Android version | 13 and later (`minSdk 33`), targeting SDK 37 and compiled against 37.2, which Compose requires |
 | Distribution | GitHub and F-Droid; no proprietary libraries |
 | Network | No `INTERNET` permission |
 | Editors | One editor for photos and screenshots |
 | Saving | "Save as copy" by default; "Overwrite" is also offered |
 | Main test device | A phone running GrapheneOS |
-
-### Open
-
-| Topic | Proposal | Needed by |
-|---|---|---|
-| License | GPL-3.0 | Milestone 1 |
-| Application ID | `io.github.first_uninteresting_username.galleon`, or one based on a domain you own. It can't change after release. | Milestone 1 |
+| License | GPL-3.0-or-later |
+| Application ID | `io.github.first_uninteresting_username.galleon`. It can't change after release. |
 
 ## Technology
 
-Latest stable versions on 2026-12-28. Recheck them, and that they work together, when milestone 1 starts.
+Latest stable versions on 2026-12-28. The build, UI and navigation versions are in use and work together; recheck the others when they are added.
 
 | Purpose | Choice |
 |---|---|

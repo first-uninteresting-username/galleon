@@ -1,0 +1,94 @@
+import com.android.build.api.artifact.SingleArtifact
+import javax.xml.parsers.DocumentBuilderFactory
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "io.github.first_uninteresting_username.galleon"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    buildToolsVersion = "37.0.0"
+
+    defaultConfig {
+        applicationId = "io.github.first_uninteresting_username.galleon"
+        minSdk = 33
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+
+    // F-Droid rejects the encrypted dependency list that is added by default.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        warningsAsErrors = true
+        // New releases must not break the build.
+        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+}
+
+dependencies {
+    implementation(project(":media"))
+    implementation(project(":editor"))
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material3.navigation.suite)
+    implementation(libs.compose.material3.adaptive)
+    implementation(libs.activity.compose)
+    implementation(libs.navigation3.runtime)
+    implementation(libs.navigation3.ui)
+    implementation(libs.kotlinx.serialization.core)
+
+    testImplementation(libs.junit)
+}
+
+/** Fails when the app, or any library merged into it, asks for network access. */
+abstract class CheckNoInternetPermission : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val manifest = DocumentBuilderFactory.newInstance()
+            .newDocumentBuilder()
+            .parse(mergedManifest.get().asFile)
+        val permissions = listOf("uses-permission", "uses-permission-sdk-23").flatMap { tag ->
+            val nodes = manifest.getElementsByTagName(tag)
+            (0 until nodes.length).map {
+                nodes.item(it).attributes.getNamedItem("android:name").nodeValue
+            }
+        }
+        if ("android.permission.INTERNET" in permissions) {
+            throw GradleException("The merged manifest requests INTERNET. Galleon must stay offline.")
+        }
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val name = variant.name.replaceFirstChar(Char::uppercase)
+    val checkTask = tasks.register<CheckNoInternetPermission>("check${name}NoInternetPermission") {
+        group = "verification"
+        description = "Checks that the ${variant.name} manifest does not request INTERNET."
+        mergedManifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+    }
+    tasks.named("check") { dependsOn(checkTask) }
+}
