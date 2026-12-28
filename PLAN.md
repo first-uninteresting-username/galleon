@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 6 is built, 2026-12-28. Version 0.1.0 is signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, scrolling, Storage Scopes, and the screenshot edit button.
+Status: milestone 6 is built, 2026-12-28. Version 0.1.0 is signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, and the screenshot edit button.
 
 ## Goal
 
@@ -157,6 +157,8 @@ Nix dev shell, three modules, theme, navigation shell, and CI for build, lint an
 
 ### 2. Gallery
 Permissions, date grid, albums, viewer, video, multi-select, favorites, trash, share.
+
+**Results on the phone:** with 21,000 items, 0.4% of frames are late at the default thumbnail size and up to 3% with small thumbnails. If the app is installed without being compiled, over 40% can be late.
 
 **Done when:** a 20,000-item test library scrolls smoothly on the phone, all three limited-access states are explained, and changes made by other apps appear without a restart.
 

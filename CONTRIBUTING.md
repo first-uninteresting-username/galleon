@@ -10,6 +10,8 @@ nix develop --command ./gradlew build
 
 `./dev.sh` runs a separate app, Galleon Dev, on a connected phone and applies changes on save. The device tests also need a phone: `./gradlew connectedDebugAndroidTest`.
 
+To judge how smooth the app is, use a release build and install it with `adb install --no-incremental`. A plain `adb install` can skip compiling the app, which makes scrolling stutter. `adb shell dumpsys package dexopt` should show `status=speed` or `speed-profile` for it. Debug builds are never compiled, so they are always slower.
+
 ## Translating
 
 The text is in two files, with notes for translators:
