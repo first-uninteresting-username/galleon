@@ -1,4 +1,3 @@
-import androidx.baselineprofile.gradle.consumer.BaselineProfileConsumerExtension
 import com.android.build.api.artifact.SingleArtifact
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -8,24 +7,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.compose.hot.reload) apply false
-    alias(libs.plugins.baseline.profile) apply false
 }
 
 // Experimental, so only dev.sh turns it on. Normal and release builds never include it.
 if (providers.gradleProperty("hotReload").isPresent) {
     apply(plugin = libs.plugins.compose.multiplatform.get().pluginId)
     apply(plugin = libs.plugins.compose.hot.reload.get().pluginId)
-}
-
-// Adds two build types, so it is only on while a profile is made. See CONTRIBUTING.md.
-if (providers.gradleProperty("baselineProfile").isPresent) {
-    apply(plugin = libs.plugins.baseline.profile.get().pluginId)
-    dependencies { "baselineProfile"(project(":baselineprofile")) }
-    configure<BaselineProfileConsumerExtension> {
-        // Where release builds look for it, with or without the plugin.
-        mergeIntoMain = true
-        baselineProfileOutputDir = "baselineProfiles"
-    }
 }
 
 android {

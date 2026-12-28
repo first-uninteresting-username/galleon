@@ -1,0 +1,4 @@
+# Has Android compile Galleon's own code on installation. Libraries bring their own profiles.
+# Written by hand, because GrapheneOS can't record one: it always compiles everything.
+HSPLio/github/first_uninteresting_username/galleon/**->**(**)**
+Lio/github/first_uninteresting_username/galleon/**;

@@ -21,14 +21,6 @@ Copy both into a folder named after the language next to `values`, such as `valu
 
 Galleon Dev includes two fake languages for checking the layout: `en-XA` has longer text, and `ar-XB` runs from right to left.
 
-## Updating the performance profile
-
-The profile tells Android which code to compile when Galleon is installed. Update it before a release if the screens for browsing or editing changed much. Connect an unlocked phone that is set to English and has photos on it. Galleon Dev needs access to them, and only looks at them:
-
-```bash
-./gradlew :app:generateBaselineProfile -PbaselineProfile
-```
-
 ## Releasing
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and describe the changes in `CHANGELOG.md`.

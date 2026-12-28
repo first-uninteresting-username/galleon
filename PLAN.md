@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 6 is in progress, 2026-12-28. Still to do: look at the new screens on the phone with large text, TalkBack and right-to-left layout, record the performance profile, create the signing key, and publish 0.1.0. Also still to check there: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
+Status: milestone 6 is built, 2026-12-28. Version 0.1.0 is signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, scrolling, Storage Scopes, and the screenshot edit button.
 
 ## Goal
 
