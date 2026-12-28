@@ -33,7 +33,7 @@ AI tools, RAW development, curves and masks, video editing, cloud sync, a locked
 
 | Topic | Proposal | Needed by |
 |---|---|---|
-| License | GPL-3.0 | Before the repository goes public |
+| License | GPL-3.0 | Milestone 1 |
 | Application ID | `io.github.first_uninteresting_username.galleon`, or one based on a domain you own. It can't change after release. | Milestone 1 |
 
 ## Technology
