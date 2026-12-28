@@ -9,6 +9,7 @@ Galleon is an Android gallery with one built-in editor for both photos and scree
 ### In the first release
 
 - **Gallery:** date grid, albums, photo viewer, video playback, multi-select, favorites, trash, share
+- **Similar photos:** groups of copies and quick retakes, to keep the best and trash the others
 - **Photo editing:** crop, rotate, flip, straighten, light and color adjustments, filters
 - **Markup:** pen, highlighter, eraser, arrows, shapes, text, and hiding areas by solid fill, blur or pixelation
 - **Re-editing:** edits made in Galleon can be reopened and changed
@@ -66,6 +67,12 @@ Dependencies are passed through constructors; there is no injection framework. A
 - Permissions: `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO`, plus `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14+. `ACCESS_MEDIA_LOCATION` is requested only when location data is needed.
 - Trash, favorite, delete and overwrite go through the system's confirmation dialogs. Settings offers the optional "media management" access, which reduces those prompts.
 - Three limited states need their own explanation: permission denied, only selected photos allowed, and access that looks full but returns little or nothing. GrapheneOS Storage Scopes causes the last one.
+
+### Similar photos
+
+- Each photo's thumbnail is reduced to a 24 by 24 grid of brightness and an average color. These are cached, so only new and changed photos are read again.
+- Copies are grouped whenever they were taken. Photos that only resemble each other are grouped if taken within a minute, and never if they are PNGs, as screenshots of one app look alike.
+- Nothing is selected in advance. "Best" is a guess from favorites, resolution and file size.
 
 ### Edit model
 

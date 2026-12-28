@@ -12,6 +12,10 @@ data object Albums : NavKey
 @Serializable
 data object Settings : NavKey
 
+/** Photos that look nearly the same. */
+@Serializable
+data object Similar : NavKey
+
 /** The items of one album, the favorites or the trash. */
 @Serializable
 data class Collection(val source: MediaSource) : NavKey
@@ -33,4 +37,8 @@ sealed interface MediaSource {
 
     @Serializable
     data class Album(val id: Long) : MediaSource
+
+    /** One group of similar photos. */
+    @Serializable
+    data class Group(val ids: List<Long>) : MediaSource
 }

@@ -49,5 +49,8 @@ class GridPositionTest {
         albumName = null,
         isFavorite = false,
         isTrashed = false,
+        width = 0,
+        height = 0,
+        bytes = 0,
     )
 }

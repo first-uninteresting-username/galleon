@@ -46,6 +46,7 @@ import io.github.first_uninteresting_username.galleon.navigation.Collection
 import io.github.first_uninteresting_username.galleon.navigation.MediaSource
 import io.github.first_uninteresting_username.galleon.navigation.Photos
 import io.github.first_uninteresting_username.galleon.navigation.Settings
+import io.github.first_uninteresting_username.galleon.navigation.Similar
 import io.github.first_uninteresting_username.galleon.navigation.Viewer
 import io.github.first_uninteresting_username.galleon.navigation.rememberNavigator
 
@@ -146,8 +147,21 @@ fun GalleonApp(viewModel: GalleryViewModel = viewModel()) {
                                         viewModel.lastViewedId = null
                                         navigator.open(Collection(it))
                                     },
+                                    onOpenSimilar = { navigator.open(Similar) },
                                     onOpenSettings = { navigator.open(Settings) },
                                     header = accessBanner,
+                                )
+                            }
+                            entry<Similar> {
+                                val similar by viewModel.similar.collectAsStateWithLifecycle()
+                                SimilarScreen(
+                                    state = similar,
+                                    repository = viewModel.repository,
+                                    onOpen = { group, item ->
+                                        val source = MediaSource.Group(group.map(MediaItem::id))
+                                        navigator.open(Viewer(source, item.id))
+                                    },
+                                    onBack = navigator::back,
                                 )
                             }
                             entry<Collection> { (source) ->
@@ -208,6 +222,10 @@ private fun Library.itemsIn(source: MediaSource): List<MediaItem> = when (source
     MediaSource.Favorites -> favorites
     MediaSource.Trash -> trash
     is MediaSource.Album -> albums.find { it.id == source.id }?.items.orEmpty()
+    is MediaSource.Group -> {
+        val byId = items.associateBy(MediaItem::id)
+        source.ids.mapNotNull(byId::get)
+    }
 }
 
 @Composable
@@ -215,6 +233,7 @@ private fun titleOf(source: MediaSource, library: Library): String = when (sourc
     MediaSource.All -> stringResource(R.string.photos)
     MediaSource.Favorites -> stringResource(R.string.favorites)
     MediaSource.Trash -> stringResource(R.string.trash)
+    is MediaSource.Group -> stringResource(R.string.similar_photos)
     is MediaSource.Album ->
         library.albums.find { it.id == source.id }?.name ?: stringResource(R.string.unnamed_album)
 }

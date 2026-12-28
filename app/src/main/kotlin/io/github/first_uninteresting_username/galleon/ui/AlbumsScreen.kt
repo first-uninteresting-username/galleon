@@ -42,6 +42,7 @@ import io.github.first_uninteresting_username.galleon.navigation.MediaSource
 fun AlbumsScreen(
     albums: List<Album>,
     onOpen: (MediaSource) -> Unit,
+    onOpenSimilar: () -> Unit,
     onOpenSettings: () -> Unit,
     header: (@Composable () -> Unit)? = null,
 ) {
@@ -72,13 +73,21 @@ fun AlbumsScreen(
                 item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
             }
             item(key = "collections", span = { GridItemSpan(maxLineSpan) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CollectionButton(R.drawable.ic_favorite, R.string.favorites, Modifier.weight(1f)) {
-                        onOpen(MediaSource.Favorites)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CollectionButton(R.drawable.ic_favorite, R.string.favorites, Modifier.weight(1f)) {
+                            onOpen(MediaSource.Favorites)
+                        }
+                        CollectionButton(R.drawable.ic_trash, R.string.trash, Modifier.weight(1f)) {
+                            onOpen(MediaSource.Trash)
+                        }
                     }
-                    CollectionButton(R.drawable.ic_trash, R.string.trash, Modifier.weight(1f)) {
-                        onOpen(MediaSource.Trash)
-                    }
+                    CollectionButton(
+                        icon = R.drawable.ic_similar,
+                        label = R.string.similar_photos,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenSimilar,
+                    )
                 }
             }
             items(albums, key = Album::id) { album ->

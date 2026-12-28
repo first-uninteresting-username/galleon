@@ -169,7 +169,7 @@ fun List<Section>.sectionAt(gridIndex: Int, hasHeader: Boolean): Section {
 
 /** With [isSmall] it leaves out badges and motion, as hundreds of cells can be on screen. */
 @Composable
-private fun MediaCell(
+fun MediaCell(
     item: MediaItem,
     selected: Boolean?,
     onClick: () -> Unit,

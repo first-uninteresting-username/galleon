@@ -41,7 +41,7 @@ import io.github.first_uninteresting_username.galleon.media.Section
 import io.github.first_uninteresting_username.galleon.media.MediaItem
 import io.github.first_uninteresting_username.galleon.media.MediaRepository
 
-private val SelectionSaver = Saver<Set<Long>?, LongArray>(
+internal val SelectionSaver = Saver<Set<Long>?, LongArray>(
     save = { it?.toLongArray() },
     restore = { it.toSet() },
 )

@@ -79,5 +79,8 @@ class LibraryTest {
         albumName = "Album $album",
         isFavorite = favorite,
         isTrashed = trashed,
+        width = 0,
+        height = 0,
+        bytes = 0,
     )
 }

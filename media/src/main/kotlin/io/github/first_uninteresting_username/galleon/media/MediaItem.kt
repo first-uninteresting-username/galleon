@@ -20,6 +20,11 @@ data class MediaItem(
     val albumName: String?,
     val isFavorite: Boolean,
     val isTrashed: Boolean,
+    /** In pixels. Zero if Android does not know. */
+    val width: Int,
+    val height: Int,
+    /** The size of the file. */
+    val bytes: Long,
 ) {
     // Change requests reject URIs from the general Files collection.
     val uri: Uri get() = ContentUris.withAppendedId(if (isVideo) VIDEOS else IMAGES, id)

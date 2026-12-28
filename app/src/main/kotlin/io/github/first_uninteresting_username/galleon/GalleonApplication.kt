@@ -10,12 +10,16 @@ import io.github.first_uninteresting_username.galleon.edit.EditRepository
 import io.github.first_uninteresting_username.galleon.edit.EditStore
 import io.github.first_uninteresting_username.galleon.media.ImageFiles
 import io.github.first_uninteresting_username.galleon.media.MediaRepository
+import io.github.first_uninteresting_username.galleon.media.SimilarPhotos
 import io.github.first_uninteresting_username.galleon.ui.ThumbnailFetcher
 
 private val Context.preferences by preferencesDataStore("settings")
 
 class GalleonApplication : Application(), SingletonImageLoader.Factory {
     val mediaRepository by lazy { MediaRepository(contentResolver) }
+    val similarPhotos by lazy {
+        SimilarPhotos(contentResolver, cacheDir.resolve("signatures"))
+    }
     val imageFiles by lazy { ImageFiles(this) }
     val editRepository by lazy {
         EditRepository(this, imageFiles, EditStore(filesDir.resolve("edits")))

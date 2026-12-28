@@ -82,6 +82,9 @@ class MediaRepository(private val resolver: ContentResolver) {
             val albumName = cursor.getColumnIndexOrThrow(FileColumns.BUCKET_DISPLAY_NAME)
             val favorite = cursor.getColumnIndexOrThrow(FileColumns.IS_FAVORITE)
             val trashed = cursor.getColumnIndexOrThrow(FileColumns.IS_TRASHED)
+            val width = cursor.getColumnIndexOrThrow(FileColumns.WIDTH)
+            val height = cursor.getColumnIndexOrThrow(FileColumns.HEIGHT)
+            val bytes = cursor.getColumnIndexOrThrow(FileColumns.SIZE)
             while (cursor.moveToNext()) {
                 val isVideo = cursor.getInt(mediaType) == FileColumns.MEDIA_TYPE_VIDEO
                 items += MediaItem(
@@ -100,6 +103,9 @@ class MediaRepository(private val resolver: ContentResolver) {
                     albumName = cursor.getString(albumName),
                     isFavorite = cursor.getInt(favorite) != 0,
                     isTrashed = cursor.getInt(trashed) != 0,
+                    width = cursor.getInt(width),
+                    height = cursor.getInt(height),
+                    bytes = cursor.getLong(bytes),
                 )
             }
         }
@@ -125,6 +131,9 @@ class MediaRepository(private val resolver: ContentResolver) {
             FileColumns.BUCKET_DISPLAY_NAME,
             FileColumns.IS_FAVORITE,
             FileColumns.IS_TRASHED,
+            FileColumns.WIDTH,
+            FileColumns.HEIGHT,
+            FileColumns.SIZE,
         )
     }
 }

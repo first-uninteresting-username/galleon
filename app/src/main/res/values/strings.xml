@@ -65,6 +65,19 @@
     <string name="empty_collection">Nothing here</string>
     <string name="trash_hint">Android deletes items about 30 days after they are moved to the trash.</string>
 
+    <string name="similar_photos">Similar photos</string>
+    <string name="similar_scanning">Comparing photos</string>
+    <!-- How many photos have been compared, such as "120 of 3400". -->
+    <string name="similar_progress">%1$d of %2$d</string>
+    <string name="similar_none_title">No similar photos</string>
+    <string name="similar_none_message">Copies of the same photo, and photos taken in quick succession that look alike, would appear here.</string>
+    <string name="similar_hint">Best is a guess from favorites, resolution and file size. Tap a photo to compare it with the others.</string>
+    <!-- Marks the photo of a group that seems best to keep. -->
+    <string name="best_photo">Best</string>
+    <!-- Selects all photos of a group except the best one. -->
+    <string name="select_others">Select others</string>
+    <string name="select_others_everywhere">Select others in all groups</string>
+
     <string name="manage_media_title">Fewer confirmation dialogs</string>
     <string name="manage_media_on">On. Android doesn\'t ask again when you move items to the trash.</string>
     <string name="manage_media_off">Off. Allow media management to stop Android asking each time you move items to the trash.</string>
