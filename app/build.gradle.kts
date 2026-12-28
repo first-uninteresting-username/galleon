@@ -42,6 +42,9 @@ android {
         generateLocaleConfig = true
     }
 
+    // The same small clips as in the editor's tests.
+    sourceSets.named("androidTest") { assets.directories += "../editor/src/androidTest/assets" }
+
     signingConfigs {
         // Set by the release workflow. Without it, release builds are not signed.
         providers.environmentVariable("GALLEON_KEYSTORE").orNull?.let { keystore ->

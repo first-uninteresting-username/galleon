@@ -34,6 +34,13 @@ dependencies {
     implementation(libs.ink.rendering)
     implementation(libs.ink.storage)
     implementation(libs.ink.strokes)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.media3.common)
+    implementation(libs.media3.effect)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.inspector.frame)
+    implementation(libs.media3.muxer)
+    implementation(libs.media3.transformer)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Edit videos: cut, trim, mute, crop, turn and flip, and change the speed
+- Join several videos: select them in the gallery and tap Join videos
+- Adjust colors, apply filters, draw, write and hide areas in videos, for as long as you choose
+- Add music, and fade through black or white
+- Save videos as MP4 in H.264 or H.265, in a smaller size, as a GIF, or only the sound
+- Saving a video continues when you leave the app
+
 ## 0.2.0
 
 - Find photos that look nearly the same, and move the spares to the trash: Albums → Similar photos

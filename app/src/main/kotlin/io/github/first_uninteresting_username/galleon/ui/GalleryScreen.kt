@@ -1,6 +1,7 @@
 package io.github.first_uninteresting_username.galleon.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +38,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.first_uninteresting_username.galleon.R
+import io.github.first_uninteresting_username.galleon.edit.EditVideos
 import io.github.first_uninteresting_username.galleon.media.Section
 import io.github.first_uninteresting_username.galleon.media.MediaItem
 import io.github.first_uninteresting_username.galleon.media.MediaRepository
@@ -72,6 +74,7 @@ fun GalleryScreen(
         if (ids.isEmpty()) emptyList() else sections.flatMap(Section::items).filter { it.id in ids }
     }
     val change = rememberMediaChanger(repository, onChanged = { selection = null })
+    val editVideos = rememberLauncherForActivityResult(EditVideos()) { if (it != null) selection = null }
     val gridState = rememberLazyGridState()
     ReturnToItem(returnToId, sections, header != null, gridState)
 
@@ -186,6 +189,16 @@ fun GalleryScreen(
                 exit = slideOutVertically { it } + fadeOut(),
             ) {
                 HorizontalFloatingToolbar(expanded = true) {
+                    if (!inTrash && selectedItems.isNotEmpty() && selectedItems.all(MediaItem::isVideo)) {
+                        ActionButton(
+                            R.drawable.ic_edit,
+                            if (selectedItems.size > 1) R.string.join_videos else R.string.edit,
+                            enabled = selectedItems.size <= EditVideos.MAX,
+                        ) {
+                            // In the order in which they were recorded.
+                            editVideos.launch(selectedItems.sortedBy(MediaItem::takenAt).map(MediaItem::uri))
+                        }
+                    }
                     MediaActionButtons(selectedItems, inTrash, change)
                 }
             }

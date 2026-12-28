@@ -1,11 +1,11 @@
 package io.github.first_uninteresting_username.galleon.edit
 
 import android.util.Log
-import io.github.first_uninteresting_username.galleon.editor.EditHistory
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -13,15 +13,15 @@ import kotlinx.serialization.json.Json
  * Keeps edits that aren't saved yet, in case Android closes the app in the background. With many
  * drawings they are too large for the state that Android itself keeps. All functions block.
  */
-class Drafts(private val directory: File) {
+class Drafts<T : Any>(private val directory: File, private val serializer: KSerializer<T>) {
     fun newName() = UUID.randomUUID().toString()
 
     @Synchronized
-    fun save(name: String, history: EditHistory) {
+    fun save(name: String, history: T) {
         try {
             directory.mkdirs()
             val temporary = File(directory, "$name.new")
-            temporary.writeText(Json.encodeToString(history))
+            temporary.writeText(Json.encodeToString(serializer, history))
             temporary.renameTo(File(directory, name))
         } catch (error: IOException) {
             // Such as a full disk. Editing works without a draft.
@@ -30,8 +30,8 @@ class Drafts(private val directory: File) {
     }
 
     @Synchronized
-    fun load(name: String): EditHistory? = try {
-        Json.decodeFromString<EditHistory>(File(directory, name).readText())
+    fun load(name: String): T? = try {
+        Json.decodeFromString(serializer, File(directory, name).readText())
     } catch (_: IOException) {
         null
     } catch (_: SerializationException) {

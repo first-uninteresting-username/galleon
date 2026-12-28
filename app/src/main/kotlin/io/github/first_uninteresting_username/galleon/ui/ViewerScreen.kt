@@ -41,6 +41,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import coil3.request.ImageRequest
 import io.github.first_uninteresting_username.galleon.R
 import io.github.first_uninteresting_username.galleon.edit.EditImage
+import io.github.first_uninteresting_username.galleon.edit.EditVideos
 import io.github.first_uninteresting_username.galleon.media.MediaItem
 import io.github.first_uninteresting_username.galleon.media.MediaRepository
 import java.time.Instant
@@ -83,6 +84,7 @@ fun ViewerScreen(
         }
     }
     val edit = rememberLauncherForActivityResult(EditImage()) { savedId = it }
+    val editVideo = rememberLauncherForActivityResult(EditVideos()) { savedId = it }
     SystemBars(visible = showControls)
 
     // Photos are judged best against black, whatever the system theme.
@@ -120,7 +122,9 @@ fun ViewerScreen(
                 item = current,
                 inTrash = inTrash,
                 repository = repository,
-                onEdit = { edit.launch(current.uri) },
+                onEdit = {
+                    if (current.isVideo) editVideo.launch(listOf(current.uri)) else edit.launch(current.uri)
+                },
                 onBack = onBack,
             )
         }
@@ -200,7 +204,7 @@ private fun ViewerControls(
             exit = fadeOut(),
         ) {
             HorizontalFloatingToolbar(expanded = true) {
-                if (!item.isVideo && !inTrash) {
+                if (!inTrash) {
                     ActionButton(R.drawable.ic_edit, R.string.edit, onClick = onEdit)
                 }
                 MediaActionButtons(listOf(item), inTrash, change)

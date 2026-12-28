@@ -29,6 +29,17 @@
     <string name="saved_without_location">Saved. Without the location permission, the place it was taken may be missing.</string>
     <string name="cannot_open_image">Galleon can\'t open this image</string>
     <string name="cannot_save_image">The image couldn\'t be saved</string>
+    <!-- Opens the selected videos as one in the editor. -->
+    <string name="join_videos">Join videos</string>
+    <string name="cannot_open_video">Galleon can\'t open this video</string>
+    <string name="cannot_open_some_videos">Galleon can\'t open some of the videos</string>
+    <string name="cannot_open_music">Galleon can\'t open this music</string>
+    <string name="cannot_save_video">The video couldn\'t be saved</string>
+    <string name="not_enough_space">Not enough free space to save the video</string>
+    <string name="already_saving">Another video is still being saved</string>
+    <string name="saving_video">Saving video</string>
+    <!-- The name of the notifications in Android's settings. -->
+    <string name="saving_videos">Saving videos</string>
     <string name="not_enough_memory">Not enough free memory for an image of this size</string>
     <!-- What tapping a video does, read aloud as "Double tap to show or hide the controls". -->
     <string name="toggle_controls">show or hide the controls</string>

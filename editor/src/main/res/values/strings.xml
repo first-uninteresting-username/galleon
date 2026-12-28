@@ -106,4 +106,83 @@
     <string name="editor_blue">Blue</string>
     <string name="editor_purple">Purple</string>
     <string name="editor_pink">Pink</string>
+
+    <!-- The video editor. "Clip" is a part of the video between two cuts. -->
+    <string name="video_save">Save</string>
+    <string name="video_preview">Video preview</string>
+    <string name="video_play">Play</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_previous_frame">Previous frame</string>
+    <string name="video_next_frame">Next frame</string>
+    <!-- The position and the length, such as "0:12.4 / 1:30.0". -->
+    <string name="video_time">%1$s / %2$s</string>
+    <string name="video_timeline">Timeline</string>
+    <!-- Read aloud by screen readers, such as "0:12.4, clip 2 of 3". -->
+    <string name="video_timeline_state">%1$s, clip %2$d of %3$d</string>
+    <string name="video_previous_cut">Go to the previous cut</string>
+    <string name="video_next_cut">Go to the next cut</string>
+    <!-- The groups of tools. -->
+    <string name="video_mode_cut">Cut</string>
+    <string name="video_mode_picture">Picture</string>
+    <string name="video_mode_speed">Speed</string>
+    <string name="video_mode_sound">Sound</string>
+    <string name="video_mode_fades">Fades</string>
+    <string name="video_split">Split</string>
+    <!-- Removes everything in the clip before the frame that is shown. -->
+    <string name="video_start_here">Start here</string>
+    <!-- Removes everything in the clip after the frame that is shown. -->
+    <string name="video_end_here">End here</string>
+    <string name="video_delete_clip">Delete clip</string>
+    <string name="video_move_earlier">Earlier</string>
+    <string name="video_move_later">Later</string>
+    <string name="video_add">Add videos</string>
+    <string name="video_colors_everywhere">Same colors for all</string>
+    <!-- A speed, such as "1.5×". -->
+    <string name="video_speed">%1$s×</string>
+    <string name="video_clip_volume">Clip volume</string>
+    <string name="video_clip_silent">This clip has no sound</string>
+    <string name="video_add_music">Add music</string>
+    <string name="video_remove_music">Remove music</string>
+    <string name="video_music_volume">Music volume</string>
+    <!-- Where in the music file playing begins. -->
+    <string name="video_music_position">Begin music at</string>
+    <string name="video_music_fade_in">Fade in</string>
+    <string name="video_music_fade_out">Fade out</string>
+    <!-- Fading through a color at the start of the first clip. -->
+    <string name="video_fade_opening">Start of the video</string>
+    <!-- Fading through a color between the clip that is shown and the one before. -->
+    <string name="video_fade_between">Before this clip</string>
+    <string name="video_fade_ending">End of the video</string>
+    <string name="video_fade_none">None</string>
+    <string name="video_fade_length">Length</string>
+    <!-- A length of time, such as "1.5 s". -->
+    <string name="video_seconds">%1$s s</string>
+    <string name="video_draw">Draw on the video</string>
+    <string name="video_marks_hint">Drawings and hidden areas stay in one place. They don\'t follow what moves.</string>
+    <!-- A mark and when it is seen, such as "Arrow, 0:01.0 to 0:04.0". -->
+    <string name="video_mark_time">%1$s, %2$s to %3$s</string>
+    <string name="video_mark_always">Whole video</string>
+    <string name="video_done">Done</string>
+    <string name="video_loading">Loading</string>
+    <string name="video_frame_failed">This frame can\'t be opened. Try another one.</string>
+    <string name="video_preview_failed">The preview can\'t be shown. Saving may still work.</string>
+    <!-- The save dialog. -->
+    <string name="video_save_title">Save a copy</string>
+    <string name="video_format">Format</string>
+    <string name="video_format_h264">MP4 (H.264)</string>
+    <string name="video_format_h265">MP4 (H.265)</string>
+    <string name="video_format_gif">GIF</string>
+    <string name="video_format_sound">Only sound</string>
+    <string name="video_format_h264_hint">Plays nearly everywhere</string>
+    <string name="video_format_h265_hint">Smaller file, but some devices can\'t play it</string>
+    <string name="video_format_gif_hint">Without sound, small, and up to 15 seconds long</string>
+    <string name="video_format_sound_hint">Goes to the Music folder</string>
+    <string name="video_resolution">Resolution</string>
+    <string name="video_resolution_original">Original</string>
+    <string name="video_resolution_lines">%1$dp</string>
+    <string name="video_keep_hdr">Keep HDR brightness</string>
+    <string name="video_mixed_hdr">HDR and standard clips are mixed, so the result has standard brightness.</string>
+    <string name="video_estimate">About %1$s</string>
+    <string name="video_saving">Saving video</string>
+    <string name="video_saving_hint">You can leave Galleon while it saves.</string>
 </resources>

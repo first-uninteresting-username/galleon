@@ -247,7 +247,11 @@ private fun TopBar(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Controls(state: EditorState, modifier: Modifier) {
+internal fun Controls(
+    state: EditorState,
+    modifier: Modifier,
+    modes: List<EditorMode> = EditorMode.entries,
+) {
     Column(
         modifier = modifier.padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
@@ -268,13 +272,13 @@ private fun Controls(state: EditorState, modifier: Modifier) {
                 EditorMode.Markup -> MarkupControls(state)
             }
         }
-        ModeButtons(state)
+        if (modes.size > 1) ModeButtons(state, modes)
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ModeButtons(state: EditorState) {
+private fun ModeButtons(state: EditorState, modes: List<EditorMode>) {
     Row(
         modifier = Modifier
             .selectableGroup()
@@ -282,14 +286,14 @@ private fun ModeButtons(state: EditorState) {
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
-        EditorMode.entries.forEachIndexed { index, mode ->
+        modes.forEachIndexed { index, mode ->
             ToggleButton(
                 checked = state.mode == mode,
                 onCheckedChange = { state.switchTo(mode) },
                 modifier = Modifier.semantics { role = Role.RadioButton },
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    EditorMode.entries.lastIndex ->
+                    modes.lastIndex ->
                         ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
@@ -388,7 +392,7 @@ private fun SavingOverlay() {
 }
 
 @Composable
-private fun ConfirmDialog(
+internal fun ConfirmDialog(
     title: String,
     confirm: String,
     onConfirm: () -> Unit,

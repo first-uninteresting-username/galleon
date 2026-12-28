@@ -17,13 +17,13 @@ class DraftsTest {
 
     @Test
     fun keepsTheLatestVersionUntilItIsDeleted() {
-        val drafts = Drafts(folder.root)
+        val drafts = Drafts(folder.root, EditHistory.serializer())
         val name = drafts.newName()
         val history = EditHistory(EditDocument())
         drafts.save(name, history)
         val longer = history.add(EditDocument(geometry = Geometry(quarterTurns = 1)))
         drafts.save(name, longer)
-        assertEquals(longer, Drafts(folder.root).load(name))
+        assertEquals(longer, Drafts(folder.root, EditHistory.serializer()).load(name))
         drafts.delete(name)
         assertNull(drafts.load(name))
         assertEquals(0, folder.root.list()!!.size)
@@ -31,7 +31,7 @@ class DraftsTest {
 
     @Test
     fun ignoresDamagedAndRemovesOldDrafts() {
-        val drafts = Drafts(folder.root)
+        val drafts = Drafts(folder.root, EditHistory.serializer())
         folder.newFile("damaged").writeText("{")
         assertNull(drafts.load("damaged"))
         drafts.save("new", EditHistory(EditDocument()))

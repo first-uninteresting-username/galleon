@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 6 is built, 2026-12-28. Versions so far are signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, and the screenshot edit button.
+Status: milestones 6 to 9 are built, 2026-12-28; video editing is not released yet. Versions so far are signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, the screenshot edit button, and video editing with real recordings, including HDR and 4K.
 
 ## Goal
 
@@ -17,7 +17,7 @@ Galleon is an Android gallery with one built-in editor for both photos and scree
 
 ### After the first release
 
-- **Video editing:** cut, join, crop, turn and mute videos, and convert them to a common format, a smaller size, a GIF or only the sound. Change speed, apply filters and adjustments, draw and write on videos, and add music and transitions. See milestones 7 to 9.
+- **Video editing:** built, not yet released. Cut, join, crop, turn and mute videos, and convert them to a common format, a smaller size, a GIF or only the sound. Change speed, apply filters and adjustments, draw and write on videos, and add music and fades. See milestones 7 to 9.
 
 ### Not in the first release
 
@@ -47,7 +47,8 @@ Latest stable versions on 2026-12-28. All are in use and work together.
 | Navigation | Navigation 3 1.2.2 |
 | Thumbnails | Coil 3.7.0, without its network modules, showing the previews that Android keeps |
 | Zooming large photos | Telephoto 0.19.0 |
-| Video | Media3 ExoPlayer 1.11.2 |
+| Video playback | Media3 ExoPlayer 1.11.2 |
+| Video editing | Media3 Transformer, Effect, Muxer and Inspector Frame 1.11.2. The preview uses `CompositionPlayer`, which is still experimental. |
 | Edit history | One JSON file, kotlinx.serialization 1.13.0. It holds too few records to need a database. |
 | Settings | DataStore 1.3.0 |
 | Drawing | Ink 1.0.0 (Apache-2.0). Contains a 2 MB native library. |
@@ -69,6 +70,7 @@ Dependencies are passed through constructors; there is no injection framework. A
 
 - MediaStore is the source of truth. Galleon does not keep its own copy of the library; it queries MediaStore and refreshes when it reports a change.
 - Permissions: `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO`, plus `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14+. `ACCESS_MEDIA_LOCATION` is requested only when location data is needed.
+- Saving a video runs in a foreground service, which needs the `FOREGROUND_SERVICE` permissions. `POST_NOTIFICATIONS` is optional and requested with the first save, to show the progress outside the app.
 - Trash, favorite, delete and overwrite go through the system's confirmation dialogs. Settings offers the optional "media management" access, which reduces those prompts.
 - Three limited states need their own explanation: permission denied, only selected photos allowed, and access that looks full but returns little or nothing. GrapheneOS Storage Scopes causes the last one.
 
@@ -126,18 +128,24 @@ Limits to state in the app:
 
 ### Video editing
 
-Planned for milestones 7 to 9. It uses Media3 Transformer, which works offline, and has its own edit document, because a video edit is a list of clips:
+It uses Media3 Transformer, which works offline, and has its own edit document, because a video edit is a list of clips:
 
 ```text
 VideoDocument
   version
-  clips         source, start, end, crop, quarter turns, flip, speed, volume, adjustments, filter
-  transitions   kind and length, between two clips
+  clips         source, start, end, geometry, adjustments, filter, speed, volume, fade from the clip before
   marks         the photo editor's marks, each with a start and end time
-  music         source, start, end, volume, fades
-  output        format, resolution, HDR or standard
+  music         source, start, volume, fades
+  ending        fade at the end
 ```
 
+The format, resolution and HDR are chosen with each save and are not part of the document.
+
+- Everything that uses Media3's editing parts is in the `video` package of `:editor`. One function turns the document into Media3's `Composition`, which both the preview and the export use, so they can't drift apart.
+- Tools act on the clip under the line in the middle of the timeline, so nothing has to be selected first.
+- Crop, colors and markup use the photo editor's own screen on a still frame. Its result is stored with the clip, or with the time for which a mark is shown.
+- Marks stay with the content below them when clips are cut, moved or change speed.
+- Cuts are moved to the start of the frame that is shown.
 - Cutting splits a clip in two. Removing a middle part is two cuts and a delete, so trimming, cutting and joining all work on the same list.
 - When joined videos differ in shape, the first clip sets the frame and the others are fitted inside it with black bars. A clip without sound gets silence.
 - Media3 can't join HDR and standard clips if the first is HDR, nor turn standard clips into HDR. A mixed video is therefore saved as standard, and Galleon says so.
@@ -145,10 +153,10 @@ VideoDocument
 - Video and sound are copied without re-encoding where the edit allows it.
 - Saving only the sound writes an M4A file to the Music folder.
 - Android can't write GIFs, so Galleon needs its own small encoder. GIFs have at most 256 colors per frame and get large quickly, so length, size and frame rate are limited, and the estimated size is shown.
-- Filters and adjustments use the photo editor's values. Its shader is AGSL and Media3 needs OpenGL, so the shader is ported, and tests compare both.
+- Filters and adjustments use the photo editor's values. Its shader is AGSL and Media3 needs OpenGL, so both are built around the same text of color functions, and tests compare the results.
 - Drawings, shapes and text stay in one place on the picture for the time they are shown. Solid, blurred and pixelated areas do too: they don't follow a moving subject, and Galleon says so.
 - Music is chosen with the system's file picker, so no new permission is needed. Galleon comes with no music.
-- Media3 can't crossfade picture or sound. Fading through black or white works on each clip separately and comes first. A real crossfade needs two videos decoded at once and our own blending.
+- There are only fades through black or white, because Media3's preview can't play a crossfade to its end. See milestone 9.
 - Always saved as a copy. Backups for overwriting could take gigabytes.
 - The save shows progress, can be cancelled, continues when the app is left, and checks for free space first.
 
@@ -228,8 +236,6 @@ Crop and markup offer screen reader actions in place of gestures. The translatio
 **Done when:** a signed release is on GitHub.
 
 ### 7. Video: cut, join and convert
-Starts after the release in milestone 6.
-
 **Test the risks first**, in throwaway code on the phone, with newly recorded clips:
 1. Cuts land on the chosen frame, and how long they take with and without re-encoding.
 2. HDR survives a cut and a crop, and converts to standard without looking washed out.
@@ -245,6 +251,14 @@ Then, in this order:
 5. **Speed** for each clip, from a quarter to four times, keeping the pitch of the sound.
 6. **GIF** from a short selection.
 
+**Results on the phone:**
+- Cuts land on the exact frame. Cutting 6 seconds of 1080p takes 1 second when it can be copied and 3 seconds when it is encoded again.
+- Trimming without encoding by an MP4 edit list is not used, because the removed part would stay in the file.
+- HDR survives cutting and cropping. Converted to standard it looks rather dark, which is how Android converts it.
+- Five clips with different sizes, frame rates, sound and HDR join into 10 seconds in 18 seconds. Sound starts and stops within 45 ms of its clip, also after a speed change.
+- Android's own frame reader returns only the key frames of HDR videos, so Media3 reads those stills.
+- `CompositionPlayer` plays across cuts in time and without pausing. It drops some frames where 60 fps clips are included. Seeking takes about half a second.
+
 **Done when:** clips from different sources join with sound in sync, a cancelled or failed save leaves no file behind, and every timeline gesture has a button alternative.
 
 ### 8. Video: color and markup
@@ -252,12 +266,16 @@ Then, in this order:
 
 Then: adjustments and filters for one clip or all, press-to-compare, and the markup tools with a start and end time for each item.
 
+**Results on the phone:** exported frames differ from the same edit made to a photo by at most 6 of 255 levels, for all filters.
+
 **Done when:** a frame of an exported video matches the same edit made to a photo within a small tolerance, and solid-filled areas contain none of the original pixels while they are shown.
 
 ### 9. Video: music and transitions
 **Test the risk first:** whether two overlapping clips can be blended in both preview and export. If not, only fades through black or white are offered.
 
 Then: background music with trimming, volume, fades and looping, volume for each clip, fades, and crossfades if the test succeeds.
+
+**Results on the phone:** two overlapping clips blend correctly in the export, but `CompositionPlayer` never reaches the end of such a video, at any resolution. There are therefore only fades through black or white.
 
 **Done when:** music stays in sync through cuts, speed changes and transitions, and the preview matches the saved video.
 
@@ -283,4 +301,4 @@ Test images include every EXIF orientation, transparency, wide color, HDR, very 
 | Edit history loses track of a file whose MediaStore ID changes | Also compare name, size and date; fall back to editing it as a flat image |
 | GPU differences between phones | Reference tests with a small tolerance, plus checks on the phone |
 | Video export differs between phones, because each has its own encoders | Offer only what the phone reports, check the finished file, and explain failures |
-| Media3's editing parts are still changing | Keep them behind one class in `:editor`; update Media3 deliberately |
+| Media3's editing parts are still changing | Keep them in one package of `:editor`; update Media3 deliberately |
