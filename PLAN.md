@@ -1,0 +1,200 @@
+# Galleon plan
+
+Status: planning, 2026-12-28. No app code has been written.
+
+## Goal
+
+Galleon is an Android gallery with one built-in editor for both photos and screenshots. It uses Material 3 Expressive, works fully offline, and is distributed through GitHub and F-Droid.
+
+### In the first release
+
+- **Gallery:** date grid, albums, photo viewer, video playback, multi-select, favorites, trash, share
+- **Photo editing:** crop, rotate, flip, straighten, light and color adjustments, filters
+- **Markup:** pen, highlighter, eraser, arrows, shapes, text, and hiding areas by solid fill, blur or pixelation
+- **Re-editing:** edits made in Galleon can be reopened and changed
+- **Screenshots:** the system's screenshot edit button can open Galleon
+
+### Not in the first release
+
+AI tools, RAW development, curves and masks, video editing, cloud sync, a locked folder, stitching screenshots, a notification after each screenshot.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Android version | 13 and later (`minSdk 33`), targeting SDK 37 |
+| Distribution | GitHub and F-Droid; no proprietary libraries |
+| Network | No `INTERNET` permission |
+| Editors | One editor for photos and screenshots |
+| Saving | "Save as copy" by default; "Overwrite" is also offered |
+| Main test device | A phone running GrapheneOS |
+
+### Open
+
+| Topic | Proposal | Needed by |
+|---|---|---|
+| License | GPL-3.0 | Before the repository goes public |
+| Application ID | `io.github.first_uninteresting_username.galleon`, or one based on a domain you own. It can't change after release. | Milestone 1 |
+
+## Technology
+
+Latest stable versions on 2026-12-28. Recheck them, and that they work together, when milestone 1 starts.
+
+| Purpose | Choice |
+|---|---|
+| Build | Gradle 9.9.4, Android Gradle Plugin 9.5.3, Kotlin 2.5.0 |
+| UI | Compose BOM 2026.12.00, Material3 1.5.0, Adaptive 1.3.0 |
+| Navigation | Navigation 3 1.2.2 |
+| Thumbnails | Coil 3.7.0, without its network modules |
+| Zooming large photos | Telephoto 0.19.0 |
+| Video | Media3 ExoPlayer 1.11.2 |
+| Edit history | Room 3.0.3, kotlinx.serialization 1.13.0 |
+| Settings | DataStore 1.3.0 |
+| Drawing | Ink 1.0.0, if it passes the test in milestone 5 |
+| Metadata | ExifInterface 1.4.2 |
+
+Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools.
+
+## Architecture
+
+| Module | Responsibility | Depends on |
+|---|---|---|
+| `:app` | Screens, navigation, theme, settings, intent handling | `:media`, `:editor` |
+| `:media` | Reading and changing MediaStore, permissions, saving files | nothing |
+| `:editor` | Edit model, rendering, editor UI | nothing |
+
+`:editor` receives an image source and returns a rendered result. It knows nothing about MediaStore, so it can be tested alone.
+
+### Media access
+
+- MediaStore is the source of truth. Galleon does not keep its own copy of the library; it queries MediaStore and refreshes when it reports a change.
+- Permissions: `READ_MEDIA_IMAGES` and `READ_MEDIA_VIDEO`, plus `READ_MEDIA_VISUAL_USER_SELECTED` on Android 14+. `ACCESS_MEDIA_LOCATION` is requested only when location data is needed.
+- Trash, favorite, delete and overwrite go through the system's confirmation dialogs. Settings offers the optional "media management" access, which reduces those prompts.
+- Three limited states need their own explanation: permission denied, only selected photos allowed, and access that looks full but returns little or nothing. GrapheneOS Storage Scopes causes the last one.
+
+### Edit model
+
+An edit is a versioned document, not changed pixels:
+
+```text
+EditDocument
+  version
+  geometry      crop, rotation, flip, straighten angle
+  adjustments   exposure, contrast, highlights, shadows, warmth, tint, saturation, ...
+  filter        id, strength
+  redactions    area, style (solid, blur, pixelate)
+  annotations   strokes, arrows, shapes, text
+```
+
+- Positions are stored relative to the original image, so they survive later crops and work at any resolution.
+- Undo and redo step through previous documents.
+- Render order is fixed: adjustments, filter, redactions, annotations, then geometry.
+- The document in progress is saved, so an edit survives the app being killed.
+
+### Rendering
+
+Preview and export share the same AGSL shaders and drawing code. The preview uses a screen-sized image; the export uses the full-size original, in tiles when it exceeds GPU texture limits. Effects that read neighboring pixels, such as blur, need overlapping tiles.
+
+### Saving
+
+**Save as copy**
+1. Render to a new pending MediaStore entry, then publish it when complete.
+2. Keep the format for JPEG and PNG. Save other formats as JPEG, or PNG if they have transparency.
+3. Copy the metadata, reset orientation, and remove the old embedded thumbnail.
+4. Store the edit document with references to the source and the copy.
+
+**Overwrite**
+1. Back up the original in private app storage.
+2. Render to a temporary file and check that it decodes.
+3. Write it over the target with truncation, so no old image data remains after the new file's end.
+4. Offer "Revert to original" from the backup.
+
+Limits to state in the app:
+- Uninstalling Galleon deletes backups and edit history.
+- If the source of a copy is deleted, the copy can only be edited as a flat image.
+- Blurred or pixelated text can sometimes be recovered. Solid fill is the default for hiding things.
+
+### Screenshot entry
+
+System UI sends `ACTION_EDIT` with an `image/png` URI and read and write access. Newer Android versions add the extra `edit_source = "screenshot"`.
+
+- An exported activity accepts `ACTION_EDIT` for images and opens the editor directly. A separate one accepts `ACTION_SEND`.
+- `edit_source = "screenshot"` opens on crop and markup; anything else opens on adjustments. The extra is undocumented, so its absence must not break anything.
+- Incoming URIs are untrusted: check type and size limits, and offer "Overwrite" only when write access was granted.
+- Access may end with the activity, so an outside source is copied privately if the edit is to stay re-editable.
+- GrapheneOS's default configuration names no editor, so Android shows its app chooser. Selecting Galleon and "Always" should make it permanent. This comes from source code and user reports and still needs testing on the phone.
+- Phones that hardcode another editor use Share → Galleon instead.
+
+## Design
+
+| Area | Material 3 Expressive elements |
+|---|---|
+| Theme | Dynamic color, expressive motion scheme, emphasized typography |
+| Gallery grid | Pinch to change density, shape change on selection, floating toolbar for selection actions |
+| Navigation | Short navigation bar on phones, navigation rail on wide screens |
+| Viewer | Shared transition from the grid, floating toolbar, controls that hide on tap |
+| Editor | Neutral dark surroundings so colors are judged fairly, connected button group for modes, floating toolbar for tools |
+| Saving | Split button: "Save copy" with "Overwrite" in its menu |
+| Progress | Expressive loading and wavy progress indicators |
+
+The bouncy motion is for controls only. Image position, crop handles and sliders follow the finger exactly. Animations respect the system's reduced-motion setting, and every gesture has a button alternative.
+
+## Milestones
+
+Each one ends with an app that can be installed and used.
+
+### 1. Setup
+Nix dev shell, three modules, theme, navigation shell, and CI for build, lint and unit tests.
+
+**Done when:** a clean checkout builds with one command, the app opens on the emulator, and CI fails if the merged manifest contains `INTERNET`.
+
+### 2. Gallery
+Permissions, date grid, albums, viewer, video, multi-select, favorites, trash, share.
+
+**Done when:** a 20,000-item test library scrolls smoothly on the phone, all three limited-access states are explained, and changes made by other apps appear without a restart.
+
+### 3. Editor core and screenshot entry
+**Test the risks first**, in throwaway code:
+1. Preview and export match, using one shader.
+2. A 50 MP photo exports without running out of memory.
+3. HDR gain maps can be preserved through a crop. If not, Galleon saves a standard image and says so.
+
+Then: crop, rotate, flip, straighten, undo and redo, save as copy, overwrite, revert, re-edit, and the edit and share entries.
+
+**Done when:** the screenshot edit button on GrapheneOS opens Galleon, metadata survives, and a test confirms that an overwritten file contains no old data.
+
+### 4. Photo tools
+Light and color adjustments, filters with strength, and press-to-compare.
+
+**Done when:** every adjustment has reference-image tests and sliders stay smooth on the phone.
+
+### 5. Markup
+First, test whether Ink strokes can be saved, reopened and exported at full size. If not, use a small custom stroke renderer. Then: pen, highlighter, eraser, arrows, shapes, text and hiding areas.
+
+**Done when:** every item can be selected, changed and deleted after reopening an edit, and solid-filled areas contain none of the original pixels in the export.
+
+### 6. Release
+TalkBack, large text, tablet and foldable layouts, translations setup, performance profiles, signing, store text and screenshots, GitHub release, F-Droid submission.
+
+**Done when:** a signed release is on GitHub and the F-Droid request is submitted.
+
+## Testing
+
+| Level | Covers |
+|---|---|
+| Unit tests | Edit model, geometry math, undo, document version upgrades |
+| Emulator tests | MediaStore changes, intents, saving, metadata, shader reference images |
+| On the phone | Screenshot button, Storage Scopes, HDR, drawing latency, scrolling |
+
+Test images include every EXIF orientation, transparency, wide color, HDR, very large and very long images, and damaged files.
+
+## Risks
+
+| Risk | Response |
+|---|---|
+| Large exports run out of memory | Tiled export, proven before other tools are built |
+| HDR or metadata is lost | Tested in milestone 3; tell the user when something can't be kept |
+| Overwriting damages an original | Backup first, checked temporary file, copy as the default |
+| Edit history loses track of a file whose MediaStore ID changes | Also compare name, size and date; fall back to editing it as a flat image |
+| GPU differences between phones | Reference tests with a small tolerance, plus checks on the phone |
+| F-Droid rejects the build | Check every dependency's license and origin when it is added |
