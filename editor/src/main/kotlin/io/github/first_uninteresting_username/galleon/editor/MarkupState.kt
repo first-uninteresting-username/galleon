@@ -19,12 +19,23 @@ internal enum class Tool(@param:StringRes val label: Int) {
     Pen(R.string.editor_tool_pen),
     Highlighter(R.string.editor_tool_highlighter),
     Eraser(R.string.editor_tool_eraser),
-    Hide(R.string.editor_tool_hide),
+    Blur(R.string.editor_hide_blur),
+    Pixelate(R.string.editor_hide_pixelate),
+    Cover(R.string.editor_tool_cover),
     Text(R.string.editor_tool_text),
     Arrow(R.string.editor_tool_arrow),
     Line(R.string.editor_tool_line),
     Rectangle(R.string.editor_tool_rectangle),
-    Ellipse(R.string.editor_tool_ellipse),
+    Ellipse(R.string.editor_tool_ellipse);
+
+    /** Null for tools that don't hide an area. */
+    val hideStyle
+        get() = when (this) {
+            Blur -> HideStyle.Blur
+            Pixelate -> HideStyle.Pixelate
+            Cover -> HideStyle.Solid
+            else -> null
+        }
 }
 
 /** Text being typed: a new one at [position], or else the mark at [index]. */
@@ -64,7 +75,6 @@ internal class MarkupState(
         Kind.Hidden to Color.BLACK,
     )
     private val levels = mutableStateMapOf(Kind.Drawing to 0.4f, Kind.Text to 0.4f)
-    private var hideStyle by mutableStateOf(HideStyle.Solid)
 
     private enum class Kind { Drawing, Highlighter, Text, Hidden }
 
@@ -81,17 +91,16 @@ internal class MarkupState(
                 Tool.Select, Tool.Eraser -> null
                 Tool.Highlighter -> Kind.Highlighter
                 Tool.Text -> Kind.Text
-                Tool.Hide -> Kind.Hidden
+                Tool.Blur, Tool.Pixelate, Tool.Cover -> Kind.Hidden
                 else -> Kind.Drawing
             }
         }
 
     /** Null if there is nothing to choose a style for. */
     val currentHideStyle: HideStyle?
-        get() = if (kind != Kind.Hidden) {
-            null
-        } else {
-            (selectedMark as? HiddenMark)?.style ?: hideStyle
+        get() = when (val mark = selectedMark) {
+            null -> tool.hideStyle
+            else -> (mark as? HiddenMark)?.style
         }
 
     val currentColor: Int?
@@ -115,7 +124,8 @@ internal class MarkupState(
     }
 
     fun chooseHideStyle(style: HideStyle) {
-        hideStyle = style
+        // The next area is hidden in the same way.
+        if (tool.hideStyle != null) tool = Tool.entries.first { it.hideStyle == style }
         changeSelected { (it as? HiddenMark)?.copy(style = style) ?: it }
         onFinish()
     }
@@ -222,7 +232,8 @@ internal class MarkupState(
     val canAddInMiddle
         get() = when (tool) {
             Tool.Select, Tool.Pen, Tool.Highlighter, Tool.Eraser -> false
-            Tool.Hide, Tool.Text, Tool.Arrow, Tool.Line, Tool.Rectangle, Tool.Ellipse -> true
+            Tool.Blur, Tool.Pixelate, Tool.Cover -> true
+            Tool.Text, Tool.Arrow, Tool.Line, Tool.Rectangle, Tool.Ellipse -> true
         }
 
     /** Uses the tool as if a finger went from one side of [middle] to the other. */
@@ -316,7 +327,10 @@ internal class MarkupState(
             }
             // Text is placed by a tap, which [end] handles.
             Tool.Text -> Action.None
-            Tool.Hide -> Action.Create { HiddenMark(Box.between(point, it, angle), hideStyle, color) }
+            Tool.Blur, Tool.Pixelate, Tool.Cover -> {
+                val style = checkNotNull(tool.hideStyle)
+                Action.Create { HiddenMark(Box.between(point, it, angle), style, color) }
+            }
             Tool.Rectangle, Tool.Ellipse -> {
                 val size = sizeOf(Kind.Drawing, view)
                 val isEllipse = tool == Tool.Ellipse
@@ -332,7 +346,7 @@ internal class MarkupState(
 
     private fun currentColorOfTool() = when (tool) {
         Tool.Highlighter -> colors.getValue(Kind.Highlighter)
-        Tool.Hide -> colors.getValue(Kind.Hidden)
+        Tool.Blur, Tool.Pixelate, Tool.Cover -> colors.getValue(Kind.Hidden)
         else -> colors.getValue(Kind.Drawing)
     }
 

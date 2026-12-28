@@ -65,7 +65,8 @@
     <string name="editor_tool_pen">Pen</string>
     <string name="editor_tool_highlighter">Highlighter</string>
     <string name="editor_tool_eraser">Eraser</string>
-    <string name="editor_tool_hide">Hide an area</string>
+    <!-- Hides an area behind a solid color. -->
+    <string name="editor_tool_cover">Cover</string>
     <string name="editor_tool_text">Text</string>
     <string name="editor_tool_arrow">Arrow</string>
     <string name="editor_tool_line">Line</string>

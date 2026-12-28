@@ -6,11 +6,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -18,12 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
@@ -95,27 +95,57 @@ internal fun MarkupControls(state: EditorState) {
         }
     }
     Colors(markup)
-    HorizontalFloatingToolbar(
-        expanded = true,
-        modifier = Modifier
-            .selectableGroup()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    Surface(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Tool.entries.forEach { tool ->
-            IconToggleButton(
-                checked = markup.tool == tool,
-                onCheckedChange = { markup.chooseTool(tool) },
-                modifier = Modifier.semantics { role = Role.RadioButton },
-                colors = IconButtonDefaults.filledIconToggleButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) { Icon(painterResource(iconOf(tool)), stringResource(tool.label)) }
+        Row(
+            Modifier
+                .selectableGroup()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp),
+        ) {
+            Tool.entries.forEach { tool ->
+                ToolChoice(tool, markup.tool == tool) { markup.chooseTool(tool) }
+            }
         }
     }
     markup.textEntry?.let { TextDialog(state, it) }
+}
+
+/** Shows the name of the tool, as icons alone don't tell the ways to hide an area apart. */
+@Composable
+private fun ToolChoice(tool: Tool, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
+            .widthIn(min = 60.dp)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp, 32.dp)
+                .background(if (isSelected) colors.primary else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(iconOf(tool)),
+                contentDescription = null,
+                tint = if (isSelected) colors.onPrimary else colors.onSurface,
+            )
+        }
+        Text(
+            text = stringResource(tool.label),
+            color = if (isSelected) colors.primary else colors.onSurfaceVariant,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
 }
 
 @Composable
@@ -273,7 +303,9 @@ private fun iconOf(tool: Tool) = when (tool) {
     Tool.Pen -> R.drawable.editor_pen
     Tool.Highlighter -> R.drawable.editor_highlighter
     Tool.Eraser -> R.drawable.editor_eraser
-    Tool.Hide -> R.drawable.editor_hide
+    Tool.Blur -> R.drawable.editor_blur
+    Tool.Pixelate -> R.drawable.editor_pixelate
+    Tool.Cover -> R.drawable.editor_cover
     Tool.Text -> R.drawable.editor_text
     Tool.Arrow -> R.drawable.editor_arrow
     Tool.Line -> R.drawable.editor_line
