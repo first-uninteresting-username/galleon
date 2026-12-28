@@ -48,7 +48,7 @@ Latest stable versions on 2026-12-28. The versions for everything up to Video, a
 | Drawing | Ink 1.0.0, if it passes the test in milestone 5 |
 | Metadata | ExifInterface 1.4.2 |
 
-Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` opens the app on a connected phone and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
+Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` installs a separate "Galleon Dev" app on a connected phone and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
 
 ## Architecture
 

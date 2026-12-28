@@ -28,9 +28,23 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["appName"] = "Galleon"
+        resValue("color", "ic_launcher_background", "#12395B")
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     buildTypes {
+        // A separate app, so that live reload's network access never reaches the real one.
+        configureEach {
+            if (name != "release") {
+                applicationIdSuffix = ".dev"
+                manifestPlaceholders["appName"] = "Galleon Dev"
+                resValue("color", "ic_launcher_background", "#1B6B3A")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
