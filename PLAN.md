@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 6 is built, 2026-12-28. Version 0.1.0 is signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, and the screenshot edit button.
+Status: milestone 6 is built, 2026-12-28. Versions so far are signed with a throwaway key that has no backup. Still to check on the phone: TalkBack, Storage Scopes, and the screenshot edit button.
 
 ## Goal
 
