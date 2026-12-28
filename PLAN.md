@@ -48,7 +48,7 @@ Latest stable versions on 2026-12-28. The versions for everything up to Video, a
 | Drawing | Ink 1.0.0, if it passes the test in milestone 5 |
 | Metadata | ExifInterface 1.4.2 |
 
-Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` opens the app in an emulator and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
+Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` opens the app on a connected phone and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
 
 ## Architecture
 
@@ -142,7 +142,7 @@ Each one ends with an app that can be installed and used.
 ### 1. Setup
 Nix dev shell, three modules, theme, navigation shell, and CI for build, lint and unit tests.
 
-**Done when:** a clean checkout builds with one command, the app opens on the emulator, and CI fails if the merged manifest contains `INTERNET`.
+**Done when:** a clean checkout builds with one command, the app opens on the phone, and CI fails if the merged manifest contains `INTERNET`.
 
 ### 2. Gallery
 Permissions, date grid, albums, viewer, video, multi-select, favorites, trash, share.
@@ -179,10 +179,10 @@ TalkBack, large text, tablet and foldable layouts, translations setup, performan
 | Level | Covers |
 |---|---|
 | Unit tests | Edit model, geometry math, undo, document version upgrades |
-| Emulator tests | MediaStore changes, intents, saving, metadata, shader reference images |
+| Device tests | MediaStore changes, intents, saving, metadata, shader reference images |
 | On the phone | Screenshot button, Storage Scopes, HDR, drawing latency, scrolling |
 
-CI runs the unit tests. The emulator tests run on a connected emulator with `./gradlew connectedDebugAndroidTest`.
+CI runs the unit tests. The device tests run on a connected phone with `./gradlew connectedDebugAndroidTest`.
 
 Test images include every EXIF orientation, transparency, wide color, HDR, very large and very long images, and damaged files.
 

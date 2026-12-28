@@ -20,4 +20,4 @@ jobs:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
       # Builds every module, then runs lint, unit tests and the INTERNET permission check.
-      - run: nix develop .#ci --command ./gradlew build
+      - run: nix develop --command ./gradlew build
