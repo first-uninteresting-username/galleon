@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 4 is built, 2026-12-28. Still to check on the phone: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
+Status: milestone 5 is built, 2026-12-28. Still to check on the phone: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
 
 ## Goal
 
@@ -33,7 +33,7 @@ AI tools, RAW development, curves and masks, video editing, cloud sync, a locked
 
 ## Technology
 
-Latest stable versions on 2026-12-28. All except Ink are in use and work together; recheck Ink when it is added.
+Latest stable versions on 2026-12-28. All are in use and work together.
 
 | Purpose | Choice |
 |---|---|
@@ -45,7 +45,7 @@ Latest stable versions on 2026-12-28. All except Ink are in use and work togethe
 | Video | Media3 ExoPlayer 1.11.2 |
 | Edit history | One JSON file, kotlinx.serialization 1.13.0. It holds too few records to need a database. |
 | Settings | DataStore 1.3.0 |
-| Drawing | Ink 1.0.0, if it passes the test in milestone 5 |
+| Drawing | Ink 1.0.0 (Apache-2.0). Contains a 2 MB native library from Google's Maven repository, so check it against F-Droid's rules before submitting. |
 | Metadata | ExifInterface 1.4.2 |
 
 Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` installs a separate "Galleon Dev" app on a connected phone and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
@@ -77,18 +77,19 @@ EditDocument
   geometry      crop, rotation, flip, straighten angle
   adjustments   exposure, contrast, highlights, shadows, warmth, tint, saturation, ...
   filter        id, strength
-  redactions    area, style (solid, blur, pixelate)
-  annotations   strokes, arrows, shapes, text
+  marks         strokes, lines, arrows, shapes, text, and hidden areas (solid, blur, pixelate)
 ```
 
 - Positions are stored relative to the original image, so they survive later crops and work at any resolution.
 - Undo and redo step through previous documents.
-- Render order is fixed: adjustments, filter, redactions, annotations, then geometry.
-- The document in progress is saved, so an edit survives the app being killed.
+- Render order is fixed: adjustments, filter, hidden areas, other marks, then geometry.
+- The undo history is kept in a private draft file, so an edit survives the app being killed. Drawings can be too large for Android's saved state.
 
 ### Rendering
 
-Preview and export place the image with the same matrix and color it with the same AGSL shader. The preview uses an image of up to 12 megapixels. The export decodes the full-size original, applies the geometry without the GPU, then changes the colors on the GPU in tiles. Edits that leave colors alone skip the GPU. Effects that read neighboring pixels, such as blur, need overlapping tiles.
+Preview and export place the image with the same matrix and color it with the same AGSL shader. The preview uses an image of up to 12 megapixels. The export decodes the full-size original, applies the geometry without the GPU, then changes the colors on the GPU in tiles. Edits that leave colors alone skip the GPU. Marks are drawn last, without the GPU.
+
+Blur and pixelate average a reduced copy of the image into a tiny one and enlarge that, so the detail is really gone and tiles don't need to overlap. Marks also cover the HDR gain map, which would otherwise show what was hidden.
 
 Colors are calculated in Display P3, so adjusting an image with a wider color space clips it to P3. Android 13 can only draw this in sRGB, so there the result is saved as sRGB. HDR gain maps are kept, and lose their color when the photo becomes black and white.
 
@@ -117,7 +118,7 @@ Limits to state in the app:
 System UI sends `ACTION_EDIT` with an `image/png` URI and read and write access. Newer Android versions add the extra `edit_source = "screenshot"`.
 
 - An exported activity accepts `ACTION_EDIT` for images and opens the editor directly. A separate one accepts `ACTION_SEND`.
-- From milestone 5, `edit_source = "screenshot"` opens on crop and markup; anything else opens on adjustments. The extra is undocumented, so its absence must not break anything.
+- `edit_source = "screenshot"` opens on markup; anything else opens on adjustments. The extra is undocumented, so its absence must not break anything.
 - Incoming URIs are untrusted: check type and size limits, and offer "Overwrite" only when write access was granted.
 - Access may end with the activity, so an outside source is copied privately if the edit is to stay re-editable.
 - GrapheneOS's default configuration names no editor, so Android shows its app chooser. Selecting Galleon and "Always" should make it permanent. This comes from source code and user reports and still needs testing on the phone.
@@ -173,6 +174,8 @@ Light and color adjustments, filters with strength, and press-to-compare.
 
 ### 5. Markup
 First, test whether Ink strokes can be saved, reopened and exported at full size. If not, use a small custom stroke renderer. Then: pen, highlighter, eraser, arrows, shapes, text and hiding areas.
+
+**Results on the phone:** Ink strokes survive saving, take about 400 bytes per 200 points, and draw at 50 MP without the GPU.
 
 **Done when:** every item can be selected, changed and deleted after reopening an edit, and solid-filled areas contain none of the original pixels in the export.
 

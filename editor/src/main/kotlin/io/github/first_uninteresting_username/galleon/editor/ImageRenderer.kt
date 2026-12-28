@@ -4,7 +4,9 @@ import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -19,7 +21,9 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.IOException
+import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -149,10 +153,20 @@ internal fun applyEdit(original: Bitmap, document: EditDocument): Bitmap {
     )
     drawTransformed(original, result, matrix, smooth = geometry.angle != 0f)
     applyColors(result, document)
+    val marksToResult = Matrix().apply {
+        val scale = 1 / unitsPerPixel(PixelSize(original.width, original.height))
+        setScale(scale, scale)
+        postConcat(matrix)
+    }
+    if (document.marks.isNotEmpty()) {
+        MarkPainter(original, isOnScreen = false).draw(Canvas(result), document, marksToResult)
+    }
     if (Build.VERSION.SDK_INT >= 34) {
         original.gainmap?.let {
             val saturation = remainingSaturation(document)
-            result.gainmap = transformGainmap(it, original, result, matrix, saturation)
+            val gainmap = transformGainmap(it, original, result, matrix, saturation)
+            coverGainmap(gainmap, result, document, marksToResult)
+            result.gainmap = gainmap
         }
     }
     return result
@@ -235,6 +249,58 @@ private fun transformGainmap(
             gainmapDirection = gainmap.gainmapDirection
             alternativeImagePrimaries = gainmap.alternativeImagePrimaries
         }
+    }
+}
+
+/**
+ * Stops the brightening wherever marks are. The gain map shows the outlines of what was in the
+ * photo, so it could otherwise give away hidden areas.
+ */
+@RequiresApi(34)
+private fun coverGainmap(
+    gainmap: Gainmap,
+    result: Bitmap,
+    document: EditDocument,
+    marksToResult: Matrix,
+) {
+    // Highlighters let the photo through, and its brightness too.
+    val marks = document.marks
+        .filterNot { it is StrokeMark && it.isHighlighter }
+        // How an area is hidden makes no difference here.
+        .map { if (it is HiddenMark) it.copy(style = HideStyle.Solid) else it }
+        .map { it.withColor(Color.BLACK) }
+    if (marks.isEmpty()) return
+    val contents = gainmap.gainmapContents
+    val mask = createBitmap(contents.width, contents.height)
+    val matrix = Matrix(marksToResult).apply {
+        postScale(
+            contents.width / result.width.toFloat(),
+            contents.height / result.height.toFloat(),
+        )
+    }
+    MarkPainter(mask, isOnScreen = false).draw(Canvas(mask), EditDocument(marks = marks), matrix)
+
+    // The stored value that stands for no brightening.
+    val ratioMin = gainmap.ratioMin
+    val ratioMax = gainmap.ratioMax
+    val gamma = gainmap.gamma
+    val neutral = IntArray(3) {
+        val range = ln(ratioMax[it]) - ln(ratioMin[it])
+        val position = if (range == 0f) 0f else (-ln(ratioMin[it]) / range).coerceIn(0f, 1f)
+        (position.pow(gamma[it]) * 255).roundToInt()
+    }
+    val alphaMask = mask.extractAlpha()
+    Canvas(contents).apply {
+        drawBitmap(alphaMask, 0f, 0f, Paint().apply { blendMode = BlendMode.DST_OUT })
+        val fill = Paint().apply {
+            blendMode = BlendMode.PLUS
+            color = if (contents.config == Bitmap.Config.ALPHA_8) {
+                Color.argb(neutral[0], 0, 0, 0)
+            } else {
+                Color.rgb(neutral[0], neutral[1], neutral[2])
+            }
+        }
+        drawBitmap(alphaMask, 0f, 0f, fill)
     }
 }
 

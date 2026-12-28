@@ -248,6 +248,7 @@ private fun Controls(state: EditorState, modifier: Modifier) {
                 EditorMode.Crop -> CropControls(state)
                 EditorMode.Adjust -> AdjustControls(state)
                 EditorMode.Filter -> FilterControls(state)
+                EditorMode.Markup -> MarkupControls(state)
             }
         }
         ModeButtons(state)
@@ -260,6 +261,7 @@ private fun ModeButtons(state: EditorState) {
     Row(
         modifier = Modifier
             .selectableGroup()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
@@ -281,6 +283,7 @@ private fun ModeButtons(state: EditorState) {
                             EditorMode.Crop -> R.string.editor_crop
                             EditorMode.Adjust -> R.string.editor_adjust
                             EditorMode.Filter -> R.string.editor_filters
+                            EditorMode.Markup -> R.string.editor_markup
                         },
                     ),
                 )

@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import io.github.first_uninteresting_username.galleon.edit.Drafts
 import io.github.first_uninteresting_username.galleon.edit.EditRepository
 import io.github.first_uninteresting_username.galleon.edit.EditStore
 import io.github.first_uninteresting_username.galleon.media.ImageFiles
@@ -19,6 +20,7 @@ class GalleonApplication : Application(), SingletonImageLoader.Factory {
     val editRepository by lazy {
         EditRepository(this, imageFiles, EditStore(filesDir.resolve("edits")))
     }
+    val drafts by lazy { Drafts(noBackupFilesDir.resolve("drafts")) }
     val settings by lazy { AppSettings(preferences) }
 
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)

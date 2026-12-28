@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.content.IntentCompat
 import io.github.first_uninteresting_username.galleon.R
+import io.github.first_uninteresting_username.galleon.editor.EditorMode
 import io.github.first_uninteresting_username.galleon.editor.EditorScreen
 import io.github.first_uninteresting_username.galleon.editor.SaveOptions
 import io.github.first_uninteresting_username.galleon.media.ImageFiles
@@ -64,6 +65,12 @@ class EditorActivity : ComponentActivity() {
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
             } else {
                 intent.data
+            },
+            // Sent by newer Android versions, but not documented.
+            startMode = if (intent.getStringExtra("edit_source") == "screenshot") {
+                EditorMode.Markup
+            } else {
+                EditorMode.Adjust
             },
         )
         setContent {

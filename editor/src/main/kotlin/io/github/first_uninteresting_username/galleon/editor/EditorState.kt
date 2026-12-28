@@ -1,5 +1,6 @@
 package io.github.first_uninteresting_username.galleon.editor
 
+import android.graphics.Matrix
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -9,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /** Which proportions the crop box keeps. */
@@ -30,7 +32,7 @@ internal enum class CropShape(val width: Int, val height: Int) {
 }
 
 /** The groups of tools. */
-internal enum class EditorMode { Crop, Adjust, Filter }
+enum class EditorMode { Crop, Adjust, Filter, Markup }
 
 /** How the original is placed on screen. */
 internal data class ViewPose(
@@ -48,6 +50,7 @@ internal data class ViewPose(
 class EditorState(
     val preview: Preview,
     history: EditHistory,
+    startMode: EditorMode,
     private val onHistoryChange: (EditHistory) -> Unit,
 ) {
     internal val math = CropMath(preview.fullSize)
@@ -65,8 +68,15 @@ class EditorState(
     internal var filter by mutableStateOf(history.current.filter)
         private set
 
-    internal var mode by mutableStateOf(EditorMode.Crop)
+    internal var mode by mutableStateOf(startMode)
         private set
+
+    internal val markup: MarkupState = MarkupState(history.current.marks) { commit() }
+
+    /** How much the image is enlarged for drawing, and the point in the middle then. */
+    internal var zoom by mutableFloatStateOf(1f)
+        private set
+    private var zoomCenter by mutableStateOf(Vector(0f, 0f))
 
     internal var selectedAdjustment by mutableStateOf(Adjustment.Exposure)
 
@@ -84,11 +94,12 @@ class EditorState(
         }
 
     /** Includes changes that are not yet a step in [history]. */
-    internal val document
+    internal val document: EditDocument
         get() = history.current.copy(
             geometry = geometry,
             adjustments = adjustments,
             filter = filter,
+            marks = markup.marks,
         )
 
     internal var shape by mutableStateOf(CropShape.Free)
@@ -139,11 +150,61 @@ class EditorState(
 
     private fun fittedPose(): ViewPose {
         val (width, height) = math.outputSize(geometry)
+        val offset = math.toImage(geometry, zoomCenter)
         return ViewPose(
-            centerX = geometry.centerX * preview.fullSize.width,
-            centerY = geometry.centerY * preview.fullSize.height,
-            scale = min(viewport.width / width, viewport.height / height),
+            centerX = geometry.centerX * preview.fullSize.width + offset.x,
+            centerY = geometry.centerY * preview.fullSize.height + offset.y,
+            scale = min(viewport.width / width, viewport.height / height) * zoom,
         )
+    }
+
+    /** Enlarges around [focus], a distance on screen from the middle, and then moves by [pan]. */
+    internal fun zoomBy(focus: Offset, pan: Offset, factor: Float) {
+        stopTransition()
+        val (width, height) = math.outputSize(geometry)
+        val fitted = min(viewport.width / width, viewport.height / height)
+        val oldScale = fitted * zoom
+        zoom = (zoom * factor).coerceIn(1f, MAX_ZOOM)
+        val scale = fitted * zoom
+        // Stay within the crop.
+        val limitX = width / 2 * (1 - 1 / zoom)
+        val limitY = height / 2 * (1 - 1 / zoom)
+        zoomCenter = Vector(
+            (zoomCenter.x + focus.x / oldScale - (focus.x + pan.x) / scale).coerceIn(-limitX, limitX),
+            (zoomCenter.y + focus.y / oldScale - (focus.y + pan.y) / scale).coerceIn(-limitY, limitY),
+        )
+    }
+
+    private fun resetZoom() {
+        if (zoom == 1f) return
+        val current = pose
+        zoom = 1f
+        zoomCenter = Vector(0f, 0f)
+        startTransition(current)
+    }
+
+    /** From pixels of the original to a canvas of [size]. */
+    internal fun imageToScreen(size: Size): Matrix {
+        val pose = pose
+        return outputMatrix(geometry, pose.centerX, pose.centerY).apply {
+            postScale(pose.scale, pose.scale)
+            postRotate(pose.rotation)
+            postTranslate(size.width / 2, size.height / 2)
+        }
+    }
+
+    internal fun marksToScreen(size: Size) = Matrix().apply {
+        val scale = 1 / unitsPerPixel(preview.fullSize)
+        setScale(scale, scale)
+        postConcat(imageToScreen(size))
+    }
+
+    /** [reach] and [slop] are in screen pixels. */
+    internal fun markView(reach: Float = 0f, slop: Float = 0f): MarkView {
+        val units = unitsPerPixel(preview.fullSize)
+        val (width, height) = math.outputSize(geometry)
+        val scale = units / pose.scale
+        return MarkView(geometry, max(width, height) * units, reach * scale, slop * scale)
     }
 
     /** The distance on screen, from the middle, to a point of the original. Ignores rotation. */
@@ -162,12 +223,15 @@ class EditorState(
         isComparing = false
         adjustments = history.current.adjustments
         filter = history.current.filter
+        markup.load(history.current.marks)
         if (geometry != history.current.geometry) animateTo(history.current.geometry)
         updateHistory(history)
     }
 
     internal fun switchTo(mode: EditorMode) {
         this.mode = mode
+        markup.deselect()
+        resetZoom()
         isPressed = false
         isComparing = false
     }
@@ -291,7 +355,7 @@ class EditorState(
         heldPose = null
     }
 
-    internal fun commit() = updateHistory(history.add(document))
+    internal fun commit(): Unit = updateHistory(history.add(document))
 
     private fun updateHistory(history: EditHistory) {
         this.history = history
@@ -300,5 +364,6 @@ class EditorState(
 
     internal companion object {
         const val MAX_TILT = 45f
+        const val MAX_ZOOM = 8f
     }
 }

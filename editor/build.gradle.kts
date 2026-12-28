@@ -30,6 +30,10 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.ink.brush)
+    implementation(libs.ink.rendering)
+    implementation(libs.ink.storage)
+    implementation(libs.ink.strokes)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)

@@ -1,6 +1,9 @@
 package io.github.first_uninteresting_username.galleon.editor
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /** Everything done to an image, without its pixels. Positions are relative to the original. */
 @Serializable
@@ -9,6 +12,8 @@ data class EditDocument(
     val geometry: Geometry = Geometry(),
     val adjustments: Adjustments = Adjustments(),
     val filter: AppliedFilter? = null,
+    /** From bottom to top, except that hidden areas are always below all others. */
+    val marks: List<Mark> = emptyList(),
 ) {
     /** The same crop with untouched colors. */
     internal fun withoutColors() = copy(adjustments = Adjustments(), filter = null)
@@ -48,7 +53,7 @@ data class Geometry(
 }
 
 /** The steps of one editing session. */
-@Serializable
+@Serializable(with = EditHistorySerializer::class)
 data class EditHistory(val steps: List<EditDocument>, val position: Int = steps.lastIndex) {
     constructor(start: EditDocument) : this(listOf(start))
 
@@ -68,3 +73,38 @@ data class EditHistory(val steps: List<EditDocument>, val position: Int = steps.
 }
 
 private const val MAX_STEPS = 100
+
+/** Stores each mark once, because most stay the same from step to step. */
+@Serializable
+private class StoredHistory(
+    val marks: List<Mark>,
+    val steps: List<StoredStep>,
+    val position: Int,
+)
+
+@Serializable
+private class StoredStep(val withoutMarks: EditDocument, val marks: List<Int>)
+
+internal object EditHistorySerializer : KSerializer<EditHistory> {
+    override val descriptor = StoredHistory.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: EditHistory) {
+        val marks = LinkedHashMap<Mark, Int>()
+        val steps = value.steps.map { step ->
+            StoredStep(
+                step.copy(marks = emptyList()),
+                step.marks.map { marks.getOrPut(it) { marks.size } },
+            )
+        }
+        val stored = StoredHistory(marks.keys.toList(), steps, value.position)
+        encoder.encodeSerializableValue(StoredHistory.serializer(), stored)
+    }
+
+    override fun deserialize(decoder: Decoder): EditHistory {
+        val stored = decoder.decodeSerializableValue(StoredHistory.serializer())
+        val steps = stored.steps.map { step ->
+            step.withoutMarks.copy(marks = step.marks.map(stored.marks::get))
+        }
+        return EditHistory(steps, stored.position)
+    }
+}

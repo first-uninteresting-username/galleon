@@ -45,7 +45,8 @@ private val HANDLE_LENGTH = 20.dp
 
 /**
  * The edited image. While cropping it has the crop box over it: drag a handle to resize, or the
- * image to move it. Otherwise, holding a finger on it shows the colors from before the edit.
+ * image to move it. In the markup mode, fingers draw. In the others, holding one on the image shows
+ * the colors from before the edit.
  */
 @Composable
 internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
@@ -59,9 +60,16 @@ internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
     }
     val margin = with(LocalDensity.current) { MARGIN.toPx() }
     val painter = remember(state) { ImagePainter(state.preview.bitmap) }
-    val isCropMode = state.mode == EditorMode.Crop
-    val description =
-        stringResource(if (isCropMode) R.string.editor_canvas else R.string.editor_photo)
+    val markPainter = remember(state) { MarkPainter(state.preview.bitmap, isOnScreen = true) }
+    val mode = state.mode
+    val isCropMode = mode == EditorMode.Crop
+    val description = stringResource(
+        when (mode) {
+            EditorMode.Crop -> R.string.editor_canvas
+            EditorMode.Markup -> R.string.editor_markup_photo
+            else -> R.string.editor_photo
+        },
+    )
     Canvas(
         modifier
             .clipToBounds()
@@ -72,21 +80,29 @@ internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
                 )
             }
             // The handles can be next to the edge, where a drag would otherwise go back.
-            .then(if (isCropMode) Modifier.systemGestureExclusion() else Modifier)
-            .pointerInput(state, isCropMode) {
-                if (isCropMode) cropGestures(state) else compareGesture(state)
+            .then(if (mode == EditorMode.Crop || mode == EditorMode.Markup) Modifier.systemGestureExclusion() else Modifier)
+            .pointerInput(state, mode) {
+                when (mode) {
+                    EditorMode.Crop -> cropGestures(state)
+                    EditorMode.Markup -> markupGestures(state)
+                    else -> compareGesture(state)
+                }
             }
             .semantics { contentDescription = description },
     ) {
         if (state.viewport == Size.Zero) return@Canvas
         val pose = state.pose
-        val matrix = outputMatrix(state.geometry, pose.centerX, pose.centerY).apply {
-            postScale(pose.scale, pose.scale)
-            postRotate(pose.rotation)
-            postTranslate(size.width / 2, size.height / 2)
-        }
+        val matrix = state.imageToScreen(size)
+        val marksToScreen = state.marksToScreen(size)
         drawIntoCanvas {
             painter.draw(it.nativeCanvas, state.preview.fullSize, matrix, state.shown)
+            markPainter.draw(it.nativeCanvas, state.shown, marksToScreen)
+            // Read first, so that this is drawn again whenever the stroke grows.
+            if (state.markup.strokeVersion >= 0) {
+                state.markup.stroke?.let { stroke ->
+                    markPainter.draw(it.nativeCanvas, stroke, marksToScreen)
+                }
+            }
         }
         rotate(pose.rotation) {
             val frame = frame(state, pose, size.center)
@@ -95,6 +111,7 @@ internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
             drawShade(frame, shade)
             if (isCropMode) drawFrame(frame, state.isCropping)
         }
+        state.markup.selectedMark?.let { drawSelection(it, marksToScreen) }
     }
 }
 

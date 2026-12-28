@@ -1,13 +1,18 @@
 package io.github.first_uninteresting_username.galleon.edit
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.first_uninteresting_username.galleon.editor.Box
 import io.github.first_uninteresting_username.galleon.editor.EditDocument
 import io.github.first_uninteresting_username.galleon.editor.Geometry
+import io.github.first_uninteresting_username.galleon.editor.HiddenMark
+import io.github.first_uninteresting_username.galleon.editor.HideStyle
 import io.github.first_uninteresting_username.galleon.editor.PixelSize
+import io.github.first_uninteresting_username.galleon.editor.TextMark
 import io.github.first_uninteresting_username.galleon.media.ImageFiles
 import java.io.File
 import org.junit.After
@@ -54,6 +59,25 @@ class EditRepositoryTest {
         assertEquals(PixelSize(100, 200), sizeOf(copy))
         assertEquals(turned, repository.open(copy).document)
     }
+
+    @Test
+    fun marksAreInTheFileAndCanBeRemovedAgain() {
+        val hidden = HiddenMark(Box(2048f, 1024f, 1000f, 1000f), HideStyle.Solid, Color.BLACK)
+        val text = TextMark("Hi", 500f, 500f, 400f, Color.WHITE)
+        val marked = EditDocument(marks = listOf(hidden, text))
+        val copy = repository.saveCopy(repository.open(insertImage()), marked).uri.also(created::add)
+        assertEquals(Color.BLACK, middleOf(copy))
+
+        // A new store reads the edit from its file.
+        val restarted = EditRepository(context, files, EditStore(history))
+        val reopened = restarted.open(copy)
+        assertEquals(marked, reopened.document)
+        restarted.overwrite(reopened, marked.copy(marks = listOf(text)))
+        assertEquals(Color.RED, middleOf(copy))
+    }
+
+    private fun middleOf(uri: Uri) = context.contentResolver.openInputStream(uri)!!
+        .use(BitmapFactory::decodeStream).getPixel(100, 50)
 
     @Test
     fun overwrittenImagesCanBeRestoredExactly() {

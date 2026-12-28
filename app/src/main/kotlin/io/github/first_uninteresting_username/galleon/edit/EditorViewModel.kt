@@ -14,13 +14,14 @@ import androidx.lifecycle.viewModelScope
 import io.github.first_uninteresting_username.galleon.GalleonApplication
 import io.github.first_uninteresting_username.galleon.R
 import io.github.first_uninteresting_username.galleon.editor.EditHistory
+import io.github.first_uninteresting_username.galleon.editor.EditorMode
 import io.github.first_uninteresting_username.galleon.editor.EditorState
 import io.github.first_uninteresting_username.galleon.editor.NotEnoughMemoryException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 
 enum class SaveKind { Copy, Overwrite, Revert }
 
@@ -30,6 +31,9 @@ class EditorViewModel(
 ) : AndroidViewModel(application) {
     private val app = application as GalleonApplication
     private var isOpened = false
+
+    /** Only the latest version of the draft needs to be written. */
+    private val unsaved = Channel<EditHistory>(Channel.CONFLATED)
 
     var session by mutableStateOf<EditSession?>(null)
         private set
@@ -48,7 +52,7 @@ class EditorViewModel(
     @get:StringRes
     var error by mutableStateOf<Int?>(null)
 
-    fun open(uri: Uri?) {
+    fun open(uri: Uri?, startMode: EditorMode) {
         if (isOpened) return
         isOpened = true
         // Never read a file path for another app: it could point into Galleon's private files.
@@ -63,12 +67,26 @@ class EditorViewModel(
                 couldNotOpen = true
                 return@launch
             }
-            val unfinished = savedState.get<String>(HISTORY)
-                ?.let { Json.decodeFromString<EditHistory>(it) }
+            val oldDraft = savedState.get<String>(DRAFT)
+            val draft = oldDraft ?: app.drafts.newName().also { savedState[DRAFT] = it }
+            val unfinished = withContext(Dispatchers.IO) {
+                app.drafts.deleteOld()
+                oldDraft?.let(app.drafts::load)
+            }
             session = opened
-            editor = EditorState(opened.preview, unfinished ?: EditHistory(opened.document)) {
-                // Survives Android closing the app in the background.
-                savedState[HISTORY] = Json.encodeToString(it)
+            editor = EditorState(
+                preview = opened.preview,
+                history = unfinished ?: EditHistory(opened.document),
+                startMode = startMode,
+                onHistoryChange = unsaved::trySend,
+            )
+            withContext(Dispatchers.IO) {
+                try {
+                    for (history in unsaved) app.drafts.save(draft, history)
+                } finally {
+                    // Only cancelled when the editor is closed for good.
+                    app.drafts.delete(draft)
+                }
             }
         }
     }
@@ -127,6 +145,6 @@ class EditorViewModel(
     }
 
     private companion object {
-        const val HISTORY = "history"
+        const val DRAFT = "draft"
     }
 }
