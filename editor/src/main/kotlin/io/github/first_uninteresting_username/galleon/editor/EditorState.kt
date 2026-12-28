@@ -1,0 +1,235 @@
+package io.github.first_uninteresting_username.galleon.editor
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.abs
+import kotlin.math.min
+
+/** Which proportions the crop box keeps. */
+internal enum class CropShape(val width: Int, val height: Int) {
+    Free(0, 0),
+    Original(0, 0),
+    Square(1, 1),
+    FourThree(4, 3),
+    ThreeFour(3, 4),
+    ThreeTwo(3, 2),
+    TwoThree(2, 3),
+    SixteenNine(16, 9),
+    NineSixteen(9, 16),
+    ;
+
+    /** The same shape after a quarter turn. */
+    fun turned() =
+        if (width == height) this else entries.first { it.width == height && it.height == width }
+}
+
+/** How the original is placed on screen. */
+internal data class ViewPose(
+    /** The point of the original that is in the middle of the screen, in pixels. */
+    val centerX: Float,
+    val centerY: Float,
+    /** Screen pixels per pixel of the original. */
+    val scale: Float,
+    /** Clockwise turn left over from an animation, in degrees. */
+    val rotation: Float = 0f,
+)
+
+/** One image being edited. Reports every finished step to [onHistoryChange]. */
+@Stable
+class EditorState(
+    val preview: Preview,
+    history: EditHistory,
+    private val onHistoryChange: (EditHistory) -> Unit,
+) {
+    internal val math = CropMath(preview.fullSize)
+
+    var history by mutableStateOf(history)
+        private set
+
+    /** Also changes during a gesture, before that becomes a step in [history]. */
+    internal var geometry by mutableStateOf(history.current.geometry)
+        private set
+
+    internal var shape by mutableStateOf(CropShape.Free)
+        private set
+
+    /** The crop before straightening shrank it, so that it can grow back. */
+    private var untilted = geometry
+
+    /** The space that the crop box is fitted into, in screen pixels. */
+    internal var viewport by mutableStateOf(Size.Zero)
+
+    /** True while a finger changes the crop. */
+    internal var isCropping by mutableStateOf(false)
+        private set
+
+    /** Set while a handle is dragged, so that the image stays still beneath the finger. */
+    private var heldPose by mutableStateOf<ViewPose?>(null)
+    private var startPose by mutableStateOf<ViewPose?>(null)
+
+    /** Goes from 0 to 1 while the view moves from where it was to where it belongs. */
+    internal var transitionProgress by mutableFloatStateOf(1f)
+    internal var transitionCount by mutableIntStateOf(0)
+        private set
+
+    private val aspect: Float?
+        get() = when (shape) {
+            CropShape.Free -> null
+            CropShape.Original -> {
+                val aspect = preview.fullSize.width / preview.fullSize.height.toFloat()
+                if (geometry.isSideways) 1 / aspect else aspect
+            }
+            else -> shape.width / shape.height.toFloat()
+        }
+
+    internal val pose: ViewPose
+        get() {
+            heldPose?.let { return it }
+            val end = fittedPose()
+            val start = startPose ?: return end
+            fun between(from: Float, to: Float) = from + (to - from) * transitionProgress
+            return ViewPose(
+                centerX = between(start.centerX, end.centerX),
+                centerY = between(start.centerY, end.centerY),
+                scale = between(start.scale, end.scale),
+                rotation = between(start.rotation, 0f),
+            )
+        }
+
+    private fun fittedPose(): ViewPose {
+        val (width, height) = math.outputSize(geometry)
+        return ViewPose(
+            centerX = geometry.centerX * preview.fullSize.width,
+            centerY = geometry.centerY * preview.fullSize.height,
+            scale = min(viewport.width / width, viewport.height / height),
+        )
+    }
+
+    /** The distance on screen, from the middle, to a point of the original. Ignores rotation. */
+    internal fun onScreen(x: Float, y: Float, pose: ViewPose): Offset {
+        val (outputX, outputY) =
+            math.toOutput(geometry, Vector(x - pose.centerX, y - pose.centerY))
+        return Offset(outputX, outputY) * pose.scale
+    }
+
+    fun undo() = goTo(history.undo())
+
+    fun redo() = goTo(history.redo())
+
+    private fun goTo(history: EditHistory) {
+        shape = CropShape.Free
+        animateTo(history.current.geometry)
+        updateHistory(history)
+    }
+
+    internal fun rotateLeft() {
+        shape = shape.turned()
+        animateTo(geometry.rotatedLeft())
+        commit()
+    }
+
+    internal fun flip() {
+        animateTo(geometry.mirrored())
+        commit()
+    }
+
+    internal fun reset() {
+        shape = CropShape.Free
+        animateTo(Geometry())
+        commit()
+    }
+
+    internal fun chooseShape(shape: CropShape) {
+        this.shape = shape
+        aspect?.let { animateTo(math.withAspect(geometry, it)) }
+        commit()
+    }
+
+    /** The tilt as seen on screen, which flipping reverses. */
+    internal val tilt get() = if (geometry.flipped) -geometry.angle else geometry.angle
+
+    internal fun straighten(tilt: Float) {
+        val limited = tilt.coerceIn(-MAX_TILT, MAX_TILT)
+        val angle = if (geometry.flipped) -limited else limited
+        stopTransition()
+        // Not -0, which would count as a change.
+        geometry = math.fitted(untilted.copy(angle = angle + 0f))
+    }
+
+    internal fun startCropping(holdView: Boolean) {
+        val current = pose
+        stopTransition()
+        if (holdView) heldPose = current
+        isCropping = true
+    }
+
+    /** Drags [handle] by [distance] on screen since the gesture started at [start]. */
+    internal fun dragHandle(start: Geometry, handle: Handle, distance: Offset) {
+        val scale = pose.scale
+        setCrop(
+            math.resized(start, handle, Vector(distance.x / scale, distance.y / scale), aspect),
+        )
+    }
+
+    internal fun panAndZoom(pan: Offset, zoom: Float) {
+        val scale = pose.scale
+        setCrop(math.panned(math.zoomed(geometry, zoom), Vector(pan.x / scale, pan.y / scale)))
+    }
+
+    /** Records the finished gesture and brings the new crop back to the middle. */
+    internal fun finishGesture() {
+        isCropping = false
+        heldPose?.let {
+            startTransition(it)
+            heldPose = null
+        }
+        commit()
+    }
+
+    private fun setCrop(geometry: Geometry) {
+        this.geometry = geometry
+        untilted = geometry
+    }
+
+    private fun animateTo(geometry: Geometry) {
+        val old = this.geometry
+        val current = pose
+        setCrop(geometry)
+        // Start with the image as it was. A mirrored one can't be turned into place.
+        var rotation = current.rotation
+        if (old.flipped == geometry.flipped) {
+            rotation += (old.quarterTurns - geometry.quarterTurns) * 90f
+            if (abs(rotation) > 180) rotation -= if (rotation > 0) 360 else -360
+        }
+        startTransition(current.copy(rotation = rotation))
+    }
+
+    private fun startTransition(from: ViewPose) {
+        startPose = from
+        transitionProgress = 0f
+        transitionCount++
+    }
+
+    private fun stopTransition() {
+        startPose = null
+        heldPose = null
+    }
+
+    internal fun commit() =
+        updateHistory(history.add(history.current.copy(geometry = geometry)))
+
+    private fun updateHistory(history: EditHistory) {
+        this.history = history
+        onHistoryChange(history)
+    }
+
+    internal companion object {
+        const val MAX_TILT = 45f
+    }
+}

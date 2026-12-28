@@ -19,6 +19,16 @@
     <string name="add_favorite">Add to favorites</string>
     <string name="remove_favorite">Remove from favorites</string>
     <string name="move_to_trash">Move to trash</string>
+    <string name="edit">Edit</string>
+    <string name="edit_in_galleon">Edit in Galleon</string>
+    <string name="copy_saved">Copy saved</string>
+    <string name="changes_saved">Changes saved</string>
+    <string name="original_restored">Original restored</string>
+    <string name="saved_without_hdr">Saved without HDR brightness</string>
+    <string name="saved_without_location">Saved. Without the location permission, the place it was taken may be missing.</string>
+    <string name="cannot_open_image">Galleon can\'t open this image</string>
+    <string name="cannot_save_image">The image couldn\'t be saved</string>
+    <string name="not_enough_memory">Not enough free memory for an image of this size</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="seek">Position in video</string>

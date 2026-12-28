@@ -28,6 +28,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appName"] = "Galleon"
         resValue("color", "ic_launcher_background", "#12395B")
     }
@@ -87,6 +88,8 @@ dependencies {
     implementation(libs.media3.ui.compose.material3)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
 }
 
 /** Fails when the app, or any library merged into it, asks for network access. */

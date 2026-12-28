@@ -1,6 +1,7 @@
 package io.github.first_uninteresting_username.galleon.ui
 
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.fadeIn
@@ -39,6 +40,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import coil3.request.ImageRequest
 import io.github.first_uninteresting_username.galleon.R
+import io.github.first_uninteresting_username.galleon.edit.EditImage
 import io.github.first_uninteresting_username.galleon.media.MediaItem
 import io.github.first_uninteresting_username.galleon.media.MediaRepository
 import java.time.Instant
@@ -71,6 +73,16 @@ fun ViewerScreen(
     )
     val current = items[pagerState.currentPage.coerceAtMost(items.lastIndex)]
     LaunchedEffect(current.id) { onShown(current.id) }
+    // A saved copy, until the library has found it and the pager can move there.
+    var savedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(savedId, items) {
+        val page = items.indexOfFirst { it.id == savedId }
+        if (page >= 0) {
+            pagerState.scrollToPage(page)
+            savedId = null
+        }
+    }
+    val edit = rememberLauncherForActivityResult(EditImage()) { savedId = it }
     SystemBars(visible = showControls)
 
     // Photos are judged best against black, whatever the system theme.
@@ -103,7 +115,14 @@ fun ViewerScreen(
                     PhotoPage(item, isSettled, { showControls = !showControls }, pageModifier)
                 }
             }
-            ViewerControls(showControls, current, inTrash, repository, onBack)
+            ViewerControls(
+                visible = showControls,
+                item = current,
+                inTrash = inTrash,
+                repository = repository,
+                onEdit = { edit.launch(current.uri) },
+                onBack = onBack,
+            )
         }
     }
 }
@@ -143,6 +162,7 @@ private fun ViewerControls(
     item: MediaItem,
     inTrash: Boolean,
     repository: MediaRepository,
+    onEdit: () -> Unit,
     onBack: () -> Unit,
 ) {
     val change = rememberMediaChanger(repository)
@@ -180,6 +200,9 @@ private fun ViewerControls(
             exit = fadeOut(),
         ) {
             HorizontalFloatingToolbar(expanded = true) {
+                if (!item.isVideo && !inTrash) {
+                    ActionButton(R.drawable.ic_edit, R.string.edit, onClick = onEdit)
+                }
                 MediaActionButtons(listOf(item), inTrash, change)
             }
         }

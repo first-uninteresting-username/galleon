@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 2 is built, 2026-12-28. Scrolling and Storage Scopes still need checking on the phone.
+Status: milestone 3 is built, 2026-12-28. Still to check on the phone: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
 
 ## Goal
 
@@ -33,7 +33,7 @@ AI tools, RAW development, curves and masks, video editing, cloud sync, a locked
 
 ## Technology
 
-Latest stable versions on 2026-12-28. The versions for everything up to Video, and for Settings, are in use and work together; recheck the others when they are added.
+Latest stable versions on 2026-12-28. All except Ink are in use and work together; recheck Ink when it is added.
 
 | Purpose | Choice |
 |---|---|
@@ -43,7 +43,7 @@ Latest stable versions on 2026-12-28. The versions for everything up to Video, a
 | Thumbnails | Coil 3.7.0, without its network modules, showing the previews that Android keeps |
 | Zooming large photos | Telephoto 0.19.0 |
 | Video | Media3 ExoPlayer 1.11.2 |
-| Edit history | Room 3.0.3, kotlinx.serialization 1.13.0 |
+| Edit history | One JSON file, kotlinx.serialization 1.13.0. It holds too few records to need a database. |
 | Settings | DataStore 1.3.0 |
 | Drawing | Ink 1.0.0, if it passes the test in milestone 5 |
 | Metadata | ExifInterface 1.4.2 |
@@ -88,7 +88,7 @@ EditDocument
 
 ### Rendering
 
-Preview and export share the same AGSL shaders and drawing code. The preview uses a screen-sized image; the export uses the full-size original, in tiles when it exceeds GPU texture limits. Effects that read neighboring pixels, such as blur, need overlapping tiles.
+Preview and export place the image with the same matrix, and from milestone 4 share the same AGSL shaders. The preview uses an image of up to 12 megapixels. The export decodes the full-size original and, so far, draws it without the GPU. Once shaders are added, it needs GPU tiles. Effects that read neighboring pixels, such as blur, need overlapping tiles.
 
 ### Saving
 
@@ -106,6 +106,7 @@ Preview and export share the same AGSL shaders and drawing code. The preview use
 
 Limits to state in the app:
 - Uninstalling Galleon deletes backups and edit history.
+- Backups stay in private storage even after the edited photo is deleted. Milestone 6 needs a way to clear them.
 - If the source of a copy is deleted, the copy can only be edited as a flat image.
 - Blurred or pixelated text can sometimes be recovered. Solid fill is the default for hiding things.
 
@@ -114,7 +115,7 @@ Limits to state in the app:
 System UI sends `ACTION_EDIT` with an `image/png` URI and read and write access. Newer Android versions add the extra `edit_source = "screenshot"`.
 
 - An exported activity accepts `ACTION_EDIT` for images and opens the editor directly. A separate one accepts `ACTION_SEND`.
-- `edit_source = "screenshot"` opens on crop and markup; anything else opens on adjustments. The extra is undocumented, so its absence must not break anything.
+- From milestone 5, `edit_source = "screenshot"` opens on crop and markup; anything else opens on adjustments. The extra is undocumented, so its absence must not break anything.
 - Incoming URIs are untrusted: check type and size limits, and offer "Overwrite" only when write access was granted.
 - Access may end with the activity, so an outside source is copied privately if the edit is to stay re-editable.
 - GrapheneOS's default configuration names no editor, so Android shows its app chooser. Selecting Galleon and "Always" should make it permanent. This comes from source code and user reports and still needs testing on the phone.
@@ -157,6 +158,8 @@ Permissions, date grid, albums, viewer, video, multi-select, favorites, trash, s
 
 Then: crop, rotate, flip, straighten, undo and redo, save as copy, overwrite, revert, re-edit, and the edit and share entries.
 
+**Results on the phone:** HDR gain maps survive cropping and turning. A 50 MP export takes about 1.4 seconds. One shader drawn in GPU tiles differs from a single pass by at most 3 of 255 levels.
+
 **Done when:** the screenshot edit button on GrapheneOS opens Galleon, metadata survives, and a test confirms that an overwritten file contains no old data.
 
 ### 4. Photo tools
@@ -170,7 +173,7 @@ First, test whether Ink strokes can be saved, reopened and exported at full size
 **Done when:** every item can be selected, changed and deleted after reopening an edit, and solid-filled areas contain none of the original pixels in the export.
 
 ### 6. Release
-TalkBack, large text, tablet and foldable layouts, translations setup, performance profiles, signing, store text and screenshots, GitHub release, F-Droid submission.
+TalkBack, large text, clearing old backups, tablet and foldable layouts, translations setup, performance profiles, signing, store text and screenshots, GitHub release, F-Droid submission.
 
 **Done when:** a signed release is on GitHub and the F-Droid request is submitted.
 

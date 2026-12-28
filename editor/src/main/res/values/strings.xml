@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_close">Close editor</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_save_copy">Save copy</string>
+    <string name="editor_more_save_options">More save options</string>
+    <string name="editor_overwrite">Overwrite</string>
+    <string name="editor_overwrite_unavailable">Not possible for this file</string>
+    <string name="editor_revert">Revert to original</string>
+    <string name="editor_revert_message">The original photo replaces your edited version. This can\'t be undone.</string>
+    <string name="editor_revert_confirm">Revert</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_cancel">Cancel</string>
+    <string name="editor_rotate_left">Rotate left</string>
+    <string name="editor_flip">Flip</string>
+    <string name="editor_reset">Reset</string>
+    <string name="editor_straighten">Straighten</string>
+    <string name="editor_less_tilt">Tilt left</string>
+    <string name="editor_more_tilt">Tilt right</string>
+    <string name="editor_degrees">%1$.1f°</string>
+    <string name="editor_shape_free">Free</string>
+    <string name="editor_shape_original">Original</string>
+    <string name="editor_shape_square">Square</string>
+    <string name="editor_shape_ratio">%1$d:%2$d</string>
+    <string name="editor_canvas">Photo with crop frame</string>
+    <string name="editor_saving">Saving</string>
+</resources>

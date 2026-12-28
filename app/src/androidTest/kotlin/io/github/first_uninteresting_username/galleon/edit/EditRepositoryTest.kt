@@ -1,0 +1,94 @@
+package io.github.first_uninteresting_username.galleon.edit
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.first_uninteresting_username.galleon.editor.EditDocument
+import io.github.first_uninteresting_username.galleon.editor.Geometry
+import io.github.first_uninteresting_username.galleon.editor.PixelSize
+import io.github.first_uninteresting_username.galleon.media.ImageFiles
+import java.io.File
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Uses only images that the test creates, and an edit history of its own. */
+@RunWith(AndroidJUnit4::class)
+class EditRepositoryTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val files = ImageFiles(context)
+    private val history = File(context.cacheDir, "test-edits")
+    private val repository = EditRepository(context, files, EditStore(history))
+    private val created = mutableListOf<Uri>()
+    private val leftHalf = EditDocument(geometry = Geometry(centerX = 0.25f, width = 0.5f))
+    private val turned = EditDocument(geometry = Geometry(quarterTurns = 1))
+
+    @After
+    fun deleteCreatedFiles() {
+        created.forEach { context.contentResolver.delete(it, null, null) }
+        history.deleteRecursively()
+    }
+
+    @Test
+    fun copiesCanBeReopened() {
+        val original = insertImage()
+        val copy = repository.saveCopy(repository.open(original), leftHalf).uri.also(created::add)
+        assertEquals(PixelSize(100, 100), sizeOf(copy))
+        assertEquals(PixelSize(200, 100), sizeOf(original))
+
+        val reopened = repository.open(copy)
+        assertEquals(leftHalf, reopened.document)
+        assertEquals(PixelSize(200, 100), reopened.preview.fullSize)
+        assertFalse(reopened.canRevert)
+        assertTrue(reopened.file.name.endsWith("-edited.png"))
+
+        // Changing the copy starts from the whole original again.
+        repository.overwrite(reopened, turned)
+        assertEquals(PixelSize(100, 200), sizeOf(copy))
+        assertEquals(turned, repository.open(copy).document)
+    }
+
+    @Test
+    fun overwrittenImagesCanBeRestoredExactly() {
+        val image = insertImage()
+        val before = bytesOf(image)
+        repository.overwrite(repository.open(image), leftHalf)
+        assertEquals(PixelSize(100, 100), sizeOf(image))
+
+        repository.overwrite(repository.open(image), turned)
+        assertEquals(PixelSize(100, 200), sizeOf(image))
+
+        val edited = repository.open(image)
+        assertTrue(edited.canRevert)
+        repository.revert(edited)
+        assertArrayEquals(before, bytesOf(image))
+        assertNull(repository.open(image).record)
+        assertEquals(0, File(history, "originals").list()!!.size)
+    }
+
+    private fun sizeOf(uri: Uri): PixelSize {
+        // A new history doesn't know the edit, so this sees the file as it is.
+        val plain = EditRepository(context, files, EditStore(File(history, "none")))
+        return plain.open(uri).preview.fullSize
+    }
+
+    private fun bytesOf(uri: Uri) = files.openOriginal(uri).stream.use { it.readBytes() }
+
+    private fun insertImage(): Uri {
+        val file = File.createTempFile("test", null, context.cacheDir)
+        val bitmap = Bitmap.createBitmap(200, 100, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.RED)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val name = "galleon-test-${System.nanoTime()}.png"
+        return files.insert(file, name, "image/png", "Pictures/GalleonTest/").uri
+            .also(created::add)
+            .also { file.delete() }
+    }
+}

@@ -17,5 +17,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The empty affinity keeps edits that other apps start apart from an open gallery. -->
+        <activity
+            android:name=".edit.EditorActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <!-- For phones whose screenshot button always opens another editor. -->
+        <activity-alias
+            android:name=".edit.ShareToEditor"
+            android:exported="true"
+            android:label="@string/edit_in_galleon"
+            android:targetActivity=".edit.EditorActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

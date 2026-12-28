@@ -1,0 +1,204 @@
+package io.github.first_uninteresting_username.galleon.editor
+
+import android.app.ActivityManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.ColorSpace
+import android.graphics.Gainmap
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.core.graphics.createBitmap
+import java.io.File
+import java.io.IOException
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** An image small enough to show while editing. */
+class Preview(
+    val bitmap: Bitmap,
+    /** The upright size of the full image. */
+    val fullSize: PixelSize,
+    /** The real type of the file, whatever its name says. */
+    val mimeType: String,
+)
+
+enum class OutputFormat(val mimeType: String, val extension: String) {
+    Jpeg("image/jpeg", "jpg"),
+    Png("image/png", "png"),
+}
+
+class RenderResult(val format: OutputFormat, val size: PixelSize, val lostHdr: Boolean)
+
+class NotEnoughMemoryException : IOException("Not enough free memory for an image of this size")
+
+fun loadPreview(source: ImageDecoder.Source): Preview {
+    lateinit var fullSize: PixelSize
+    lateinit var mimeType: String
+    val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        fullSize = PixelSize(info.size.width, info.size.height)
+        mimeType = info.mimeType
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val scale = sqrt(PREVIEW_PIXELS / (fullSize.width.toDouble() * fullSize.height))
+        if (scale < 1) {
+            decoder.setTargetSize(
+                (fullSize.width * scale).roundToInt().coerceAtLeast(1),
+                (fullSize.height * scale).roundToInt().coerceAtLeast(1),
+            )
+        }
+    }
+    return Preview(bitmap, fullSize, mimeType)
+}
+
+/**
+ * Applies [document] to the full-size [source] and writes the result to [output].
+ *
+ * Without a [format], JPEG and PNG stay as they are. Others become JPEG, or PNG if transparent.
+ */
+fun render(
+    context: Context,
+    source: ImageDecoder.Source,
+    document: EditDocument,
+    output: File,
+    format: OutputFormat? = null,
+): RenderResult {
+    lateinit var mimeType: String
+    val original = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        // The decoded image and the result are in memory together, at 4 bytes per pixel each.
+        val needed = info.size.width.toLong() * info.size.height * 4 * 2
+        if (needed > availableMemory(context)) throw NotEnoughMemoryException()
+        mimeType = info.mimeType
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+    val actualFormat = format ?: when {
+        mimeType == OutputFormat.Jpeg.mimeType -> OutputFormat.Jpeg
+        mimeType == OutputFormat.Png.mimeType || original.hasAlpha() -> OutputFormat.Png
+        else -> OutputFormat.Jpeg
+    }
+    val hadGainmap = Build.VERSION.SDK_INT >= 34 && original.hasGainmap()
+    val isHdr = Build.VERSION.SDK_INT >= 34 && original.colorSpace.let {
+        it == ColorSpace.get(ColorSpace.Named.BT2020_PQ) ||
+            it == ColorSpace.get(ColorSpace.Named.BT2020_HLG)
+    }
+    val result = applyGeometry(original, document.geometry)
+    original.recycle()
+    val compressFormat = when (actualFormat) {
+        OutputFormat.Jpeg -> Bitmap.CompressFormat.JPEG
+        OutputFormat.Png -> Bitmap.CompressFormat.PNG
+    }
+    output.outputStream().use {
+        if (!result.compress(compressFormat, JPEG_QUALITY, it)) throw IOException("Encoding failed")
+        it.fd.sync()
+    }
+    val size = PixelSize(result.width, result.height)
+    result.recycle()
+    // Only JPEG files can carry a gain map.
+    val keptGainmap = hadGainmap && actualFormat == OutputFormat.Jpeg
+    return RenderResult(actualFormat, size, lostHdr = isHdr || (hadGainmap && !keptGainmap))
+}
+
+/** Moves the image so that the middle of the crop box is at the origin, turned as in the output. */
+internal fun outputMatrix(geometry: Geometry, centerX: Float, centerY: Float) = Matrix().apply {
+    setTranslate(-centerX, -centerY)
+    postRotate(geometry.angle)
+    if (geometry.flipped) postScale(-1f, 1f)
+    postRotate(90f * geometry.quarterTurns)
+}
+
+internal fun applyGeometry(original: Bitmap, geometry: Geometry): Bitmap {
+    val boxWidth = (geometry.width * original.width).roundToInt().coerceIn(1, original.width)
+    val boxHeight = (geometry.height * original.height).roundToInt().coerceIn(1, original.height)
+    var centerX = geometry.centerX * original.width
+    var centerY = geometry.centerY * original.height
+    if (geometry.angle == 0f) {
+        // Whole pixels, so that nothing is blurred.
+        val left = (centerX - boxWidth / 2f).roundToInt().coerceIn(0, original.width - boxWidth)
+        val top = (centerY - boxHeight / 2f).roundToInt().coerceIn(0, original.height - boxHeight)
+        centerX = left + boxWidth / 2f
+        centerY = top + boxHeight / 2f
+    }
+    val width = if (geometry.isSideways) boxHeight else boxWidth
+    val height = if (geometry.isSideways) boxWidth else boxHeight
+    val matrix = outputMatrix(geometry, centerX, centerY).apply {
+        postTranslate(width / 2f, height / 2f)
+    }
+
+    // Deep color formats can't be drawn on here or saved as JPEG.
+    val keepsColors = original.config == Bitmap.Config.ARGB_8888
+    val colorSpace = original.colorSpace.takeIf { keepsColors }
+        ?: ColorSpace.get(ColorSpace.Named.SRGB)
+    val result = createBitmap(
+        width,
+        height,
+        Bitmap.Config.ARGB_8888,
+        original.hasAlpha(),
+        colorSpace,
+    )
+    drawTransformed(original, result, matrix, smooth = geometry.angle != 0f)
+    if (Build.VERSION.SDK_INT >= 34) {
+        original.gainmap?.let { result.gainmap = transformGainmap(it, original, result, matrix) }
+    }
+    return result
+}
+
+/** Fills all of [to]. A shader repeats edge pixels where rounding would leave gaps. */
+private fun drawTransformed(from: Bitmap, to: Bitmap, matrix: Matrix, smooth: Boolean) {
+    val shader = BitmapShader(from, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    shader.setLocalMatrix(matrix)
+    shader.filterMode =
+        if (smooth) BitmapShader.FILTER_MODE_LINEAR else BitmapShader.FILTER_MODE_NEAREST
+    Canvas(to).drawPaint(Paint().apply { this.shader = shader })
+}
+
+/** A gain map is a second, usually smaller, image that brightens the first on HDR screens. */
+@RequiresApi(34)
+private fun transformGainmap(
+    gainmap: Gainmap,
+    original: Bitmap,
+    result: Bitmap,
+    matrix: Matrix,
+): Gainmap {
+    val contents = gainmap.gainmapContents
+    val scaleX = original.width / contents.width.toFloat()
+    val scaleY = original.height / contents.height.toFloat()
+    val width = (result.width / scaleX).roundToInt().coerceAtLeast(1)
+    val height = (result.height / scaleY).roundToInt().coerceAtLeast(1)
+    val transformed = createBitmap(
+        width,
+        height,
+        contents.config ?: Bitmap.Config.ARGB_8888,
+    )
+    val gainmapMatrix = Matrix().apply {
+        setScale(scaleX, scaleY)
+        postConcat(matrix)
+        postScale(width / result.width.toFloat(), height / result.height.toFloat())
+    }
+    drawTransformed(contents, transformed, gainmapMatrix, smooth = true)
+    return Gainmap(transformed).apply {
+        gainmap.ratioMin.let { setRatioMin(it[0], it[1], it[2]) }
+        gainmap.ratioMax.let { setRatioMax(it[0], it[1], it[2]) }
+        gainmap.gamma.let { setGamma(it[0], it[1], it[2]) }
+        gainmap.epsilonSdr.let { setEpsilonSdr(it[0], it[1], it[2]) }
+        gainmap.epsilonHdr.let { setEpsilonHdr(it[0], it[1], it[2]) }
+        displayRatioForFullHdr = gainmap.displayRatioForFullHdr
+        minDisplayRatioForHdrTransition = gainmap.minDisplayRatioForHdrTransition
+        if (Build.VERSION.SDK_INT >= 36) {
+            gainmapDirection = gainmap.gainmapDirection
+            alternativeImagePrimaries = gainmap.alternativeImagePrimaries
+        }
+    }
+}
+
+private fun availableMemory(context: Context): Long {
+    val info = ActivityManager.MemoryInfo()
+    context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+    return info.availMem - info.threshold
+}
+
+private const val JPEG_QUALITY = 95
+private const val PREVIEW_PIXELS = 12_000_000.0
