@@ -1,6 +1,6 @@
 # Galleon plan
 
-Status: milestone 3 is built, 2026-12-28. Still to check on the phone: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
+Status: milestone 4 is built, 2026-12-28. Still to check on the phone: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
 
 ## Goal
 
@@ -88,7 +88,9 @@ EditDocument
 
 ### Rendering
 
-Preview and export place the image with the same matrix, and from milestone 4 share the same AGSL shaders. The preview uses an image of up to 12 megapixels. The export decodes the full-size original and, so far, draws it without the GPU. Once shaders are added, it needs GPU tiles. Effects that read neighboring pixels, such as blur, need overlapping tiles.
+Preview and export place the image with the same matrix and color it with the same AGSL shader. The preview uses an image of up to 12 megapixels. The export decodes the full-size original, applies the geometry without the GPU, then changes the colors on the GPU in tiles. Edits that leave colors alone skip the GPU. Effects that read neighboring pixels, such as blur, need overlapping tiles.
+
+Colors are calculated in Display P3, so adjusting an image with a wider color space clips it to P3. Android 13 can only draw this in sRGB, so there the result is saved as sRGB. HDR gain maps are kept, and lose their color when the photo becomes black and white.
 
 ### Saving
 
@@ -164,6 +166,8 @@ Then: crop, rotate, flip, straighten, undo and redo, save as copy, overwrite, re
 
 ### 4. Photo tools
 Light and color adjustments, filters with strength, and press-to-compare.
+
+**Results on the phone:** a 50 MP export with colors takes about 3 seconds. In a non-debuggable build, about 1 in 400 frames is late while dragging a slider; debug builds are visibly slower.
 
 **Done when:** every adjustment has reference-image tests and sliders stay smooth on the phone.
 

@@ -29,6 +29,9 @@ internal enum class CropShape(val width: Int, val height: Int) {
         if (width == height) this else entries.first { it.width == height && it.height == width }
 }
 
+/** The groups of tools. */
+internal enum class EditorMode { Crop, Adjust, Filter }
+
 /** How the original is placed on screen. */
 internal data class ViewPose(
     /** The point of the original that is in the middle of the screen, in pixels. */
@@ -55,6 +58,38 @@ class EditorState(
     /** Also changes during a gesture, before that becomes a step in [history]. */
     internal var geometry by mutableStateOf(history.current.geometry)
         private set
+
+    internal var adjustments by mutableStateOf(history.current.adjustments)
+        private set
+
+    internal var filter by mutableStateOf(history.current.filter)
+        private set
+
+    internal var mode by mutableStateOf(EditorMode.Crop)
+        private set
+
+    internal var selectedAdjustment by mutableStateOf(Adjustment.Exposure)
+
+    /** True while a finger rests on the image to see it without color changes. */
+    internal var isPressed by mutableStateOf(false)
+
+    /** The same, but switched on with a button. */
+    internal var isComparing by mutableStateOf(false)
+
+    /** What to show: the edit so far, unless it is being compared. */
+    internal val shown: EditDocument
+        get() {
+            val document = document
+            return if (isPressed || isComparing) document.withoutColors() else document
+        }
+
+    /** Includes changes that are not yet a step in [history]. */
+    internal val document
+        get() = history.current.copy(
+            geometry = geometry,
+            adjustments = adjustments,
+            filter = filter,
+        )
 
     internal var shape by mutableStateOf(CropShape.Free)
         private set
@@ -124,8 +159,43 @@ class EditorState(
 
     private fun goTo(history: EditHistory) {
         shape = CropShape.Free
-        animateTo(history.current.geometry)
+        isComparing = false
+        adjustments = history.current.adjustments
+        filter = history.current.filter
+        if (geometry != history.current.geometry) animateTo(history.current.geometry)
         updateHistory(history)
+    }
+
+    internal fun switchTo(mode: EditorMode) {
+        this.mode = mode
+        isPressed = false
+        isComparing = false
+    }
+
+    /** Call [commit] when the gesture ends. */
+    internal fun adjust(adjustment: Adjustment, value: Float) {
+        isComparing = false
+        // Not -0, which would count as a change.
+        adjustments = adjustment.set(adjustments, value.coerceIn(-1f, 1f) + 0f)
+    }
+
+    internal fun resetAdjustments() {
+        isComparing = false
+        adjustments = Adjustments()
+        commit()
+    }
+
+    internal fun chooseFilter(filter: Filter?) {
+        isComparing = false
+        // Choosing the same one again keeps its strength.
+        if (filter != this.filter?.filter) this.filter = filter?.let { AppliedFilter(it) }
+        commit()
+    }
+
+    /** Call [commit] when the gesture ends. */
+    internal fun setFilterStrength(strength: Float) {
+        isComparing = false
+        filter = filter?.copy(strength = strength.coerceIn(0f, 1f))
     }
 
     internal fun rotateLeft() {
@@ -221,8 +291,7 @@ class EditorState(
         heldPose = null
     }
 
-    internal fun commit() =
-        updateHistory(history.add(history.current.copy(geometry = geometry)))
+    internal fun commit() = updateHistory(history.add(document))
 
     private fun updateHistory(history: EditHistory) {
         this.history = history

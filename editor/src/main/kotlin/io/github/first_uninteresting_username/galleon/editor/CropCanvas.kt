@@ -1,6 +1,5 @@
 package io.github.first_uninteresting_username.galleon.editor
 
-import android.graphics.Paint
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -44,9 +43,12 @@ private val MARGIN = 24.dp
 private val TOUCH_RADIUS = 28.dp
 private val HANDLE_LENGTH = 20.dp
 
-/** The image with the crop box over it. Drag a handle to resize, or the image to move it. */
+/**
+ * The edited image. While cropping it has the crop box over it: drag a handle to resize, or the
+ * image to move it. Otherwise, holding a finger on it shows the colors from before the edit.
+ */
 @Composable
-internal fun CropCanvas(state: EditorState, modifier: Modifier = Modifier) {
+internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
     LaunchedEffect(state, state.transitionCount) {
         // No bounce: the image should settle exactly where it belongs.
         animate(
@@ -56,8 +58,10 @@ internal fun CropCanvas(state: EditorState, modifier: Modifier = Modifier) {
         ) { value, _ -> state.transitionProgress = value }
     }
     val margin = with(LocalDensity.current) { MARGIN.toPx() }
-    val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
-    val description = stringResource(R.string.editor_canvas)
+    val painter = remember(state) { ImagePainter(state.preview.bitmap) }
+    val isCropMode = state.mode == EditorMode.Crop
+    val description =
+        stringResource(if (isCropMode) R.string.editor_canvas else R.string.editor_photo)
     Canvas(
         modifier
             .clipToBounds()
@@ -68,25 +72,28 @@ internal fun CropCanvas(state: EditorState, modifier: Modifier = Modifier) {
                 )
             }
             // The handles can be next to the edge, where a drag would otherwise go back.
-            .systemGestureExclusion()
-            .pointerInput(state) { cropGestures(state) }
+            .then(if (isCropMode) Modifier.systemGestureExclusion() else Modifier)
+            .pointerInput(state, isCropMode) {
+                if (isCropMode) cropGestures(state) else compareGesture(state)
+            }
             .semantics { contentDescription = description },
     ) {
         if (state.viewport == Size.Zero) return@Canvas
         val pose = state.pose
-        val bitmap = state.preview.bitmap
         val matrix = outputMatrix(state.geometry, pose.centerX, pose.centerY).apply {
-            preScale(
-                state.preview.fullSize.width / bitmap.width.toFloat(),
-                state.preview.fullSize.height / bitmap.height.toFloat(),
-            )
             postScale(pose.scale, pose.scale)
             postRotate(pose.rotation)
             postTranslate(size.width / 2, size.height / 2)
         }
-        drawIntoCanvas { it.nativeCanvas.drawBitmap(bitmap, matrix, paint) }
+        drawIntoCanvas {
+            painter.draw(it.nativeCanvas, state.preview.fullSize, matrix, state.shown)
+        }
         rotate(pose.rotation) {
-            drawFrame(frame(state, pose, size.center), state.isCropping)
+            val frame = frame(state, pose, size.center)
+            // The rest of the image shows through while the crop changes.
+            val shade = if (!isCropMode) 1f else if (state.isCropping) 0.55f else 0.8f
+            drawShade(frame, shade)
+            if (isCropMode) drawFrame(frame, state.isCropping)
         }
     }
 }
@@ -101,16 +108,19 @@ private fun frame(state: EditorState, pose: ViewPose, screenCenter: Offset): Rec
     return Rect(screenCenter + center - Offset(size.width / 2, size.height / 2), size)
 }
 
-private fun DrawScope.drawFrame(frame: Rect, isCropping: Boolean) {
-    // The rest of the image shows through while the crop changes.
+/** Darkens everything outside of [frame]. */
+private fun DrawScope.drawShade(frame: Rect, alpha: Float) {
     clipRect(frame.left, frame.top, frame.right, frame.bottom, ClipOp.Difference) {
         // Larger than the canvas, to cover it while turning.
         drawRect(
-            color = Color.Black.copy(alpha = if (isCropping) 0.55f else 0.8f),
+            color = Color.Black.copy(alpha = alpha),
             topLeft = Offset(-size.maxDimension, -size.maxDimension),
             size = Size(size.maxDimension * 3, size.maxDimension * 3),
         )
     }
+}
+
+private fun DrawScope.drawFrame(frame: Rect, isCropping: Boolean) {
     if (isCropping) {
         for (third in 1..2) {
             val x = frame.left + frame.width * third / 3
@@ -177,6 +187,18 @@ private fun handleAt(point: Offset, frame: Rect, radius: Float): Handle? {
                 else -> null
             }
         else -> null
+    }
+}
+
+private suspend fun PointerInputScope.compareGesture(state: EditorState) = awaitEachGesture {
+    awaitFirstDown()
+    state.isPressed = true
+    try {
+        do {
+            val event = awaitPointerEvent()
+        } while (event.changes.any { it.pressed })
+    } finally {
+        state.isPressed = false
     }
 }
 

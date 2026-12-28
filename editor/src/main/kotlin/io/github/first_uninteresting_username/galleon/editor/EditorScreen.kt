@@ -14,18 +14,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,9 +52,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+
+private val CONTROLS_HEIGHT = 224.dp
 
 /** What can be done with an edit besides saving a copy. */
 data class SaveOptions(val canOverwrite: Boolean, val canRevert: Boolean)
@@ -86,7 +95,7 @@ fun EditorScreen(
                 TopBar(state, isChanged, options, onSaveCopy, onOverwrite, onRevert, ::close)
                 if (isWide) {
                     Row(Modifier.weight(1f)) {
-                        CropCanvas(
+                        ImageCanvas(
                             state,
                             Modifier
                                 .weight(1f)
@@ -101,7 +110,7 @@ fun EditorScreen(
                         )
                     }
                 } else {
-                    CropCanvas(
+                    ImageCanvas(
                         state,
                         Modifier
                             .weight(1f)
@@ -229,31 +238,97 @@ private fun Controls(state: EditorState, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        StraightenDial(state, Modifier.padding(horizontal = 8.dp))
-        Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            // The same height for all, so that the image stays in place.
+            modifier = Modifier.heightIn(min = CONTROLS_HEIGHT),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CropShape.entries.forEach { shape ->
-                ToggleButton(
-                    checked = state.shape == shape,
-                    onCheckedChange = { state.chooseShape(shape) },
-                ) { Text(labelOf(shape)) }
+            when (state.mode) {
+                EditorMode.Crop -> CropControls(state)
+                EditorMode.Adjust -> AdjustControls(state)
+                EditorMode.Filter -> FilterControls(state)
             }
         }
-        HorizontalFloatingToolbar(expanded = true) {
-            EditorButton(
-                R.drawable.editor_rotate_left,
-                R.string.editor_rotate_left,
-                onClick = state::rotateLeft,
-            )
-            EditorButton(R.drawable.editor_flip, R.string.editor_flip, onClick = state::flip)
-            TextButton(onClick = state::reset, enabled = state.geometry != Geometry()) {
-                Text(stringResource(R.string.editor_reset))
+        ModeButtons(state)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ModeButtons(state: EditorState) {
+    Row(
+        modifier = Modifier
+            .selectableGroup()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        EditorMode.entries.forEachIndexed { index, mode ->
+            ToggleButton(
+                checked = state.mode == mode,
+                onCheckedChange = { state.switchTo(mode) },
+                modifier = Modifier.semantics { role = Role.RadioButton },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    EditorMode.entries.lastIndex ->
+                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) {
+                Text(
+                    stringResource(
+                        when (mode) {
+                            EditorMode.Crop -> R.string.editor_crop
+                            EditorMode.Adjust -> R.string.editor_adjust
+                            EditorMode.Filter -> R.string.editor_filters
+                        },
+                    ),
+                )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CropControls(state: EditorState) {
+    StraightenDial(state, Modifier.padding(horizontal = 8.dp))
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CropShape.entries.forEach { shape ->
+            ToggleButton(
+                checked = state.shape == shape,
+                onCheckedChange = { state.chooseShape(shape) },
+            ) { Text(labelOf(shape)) }
+        }
+    }
+    HorizontalFloatingToolbar(expanded = true) {
+        EditorButton(
+            R.drawable.editor_rotate_left,
+            R.string.editor_rotate_left,
+            onClick = state::rotateLeft,
+        )
+        EditorButton(R.drawable.editor_flip, R.string.editor_flip, onClick = state::flip)
+        TextButton(onClick = state::reset, enabled = state.geometry != Geometry()) {
+            Text(stringResource(R.string.editor_reset))
+        }
+    }
+}
+
+/** Shows the colors from before the edit, like holding a finger on the image does. */
+@Composable
+internal fun CompareButton(state: EditorState) {
+    val hasColors by remember(state) { derivedStateOf { !state.document.keepsColors } }
+    IconToggleButton(
+        checked = state.isComparing,
+        onCheckedChange = { state.isComparing = it },
+        enabled = hasColors,
+    ) {
+        Icon(painterResource(R.drawable.editor_compare), stringResource(R.string.editor_compare))
     }
 }
 

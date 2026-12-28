@@ -7,7 +7,12 @@ import kotlinx.serialization.Serializable
 data class EditDocument(
     val version: Int = CURRENT_VERSION,
     val geometry: Geometry = Geometry(),
+    val adjustments: Adjustments = Adjustments(),
+    val filter: AppliedFilter? = null,
 ) {
+    /** The same crop with untouched colors. */
+    internal fun withoutColors() = copy(adjustments = Adjustments(), filter = null)
+
     companion object {
         const val CURRENT_VERSION = 1
     }

@@ -5,6 +5,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.ColorSpace
 import android.graphics.Gainmap
 import android.graphics.ImageDecoder
@@ -16,6 +19,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.IOException
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -70,7 +74,9 @@ fun render(
     lateinit var mimeType: String
     val original = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         // The decoded image and the result are in memory together, at 4 bytes per pixel each.
-        val needed = info.size.width.toLong() * info.size.height * 4 * 2
+        var needed = info.size.width.toLong() * info.size.height * 4 * 2
+        // A tile is held three times: before, on and after the GPU.
+        if (!document.keepsColors) needed += TILE_SIZE.toLong() * TILE_SIZE * 4 * 3
         if (needed > availableMemory(context)) throw NotEnoughMemoryException()
         mimeType = info.mimeType
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -85,7 +91,7 @@ fun render(
         it == ColorSpace.get(ColorSpace.Named.BT2020_PQ) ||
             it == ColorSpace.get(ColorSpace.Named.BT2020_HLG)
     }
-    val result = applyGeometry(original, document.geometry)
+    val result = applyEdit(original, document)
     original.recycle()
     val compressFormat = when (actualFormat) {
         OutputFormat.Jpeg -> Bitmap.CompressFormat.JPEG
@@ -110,7 +116,8 @@ internal fun outputMatrix(geometry: Geometry, centerX: Float, centerY: Float) = 
     postRotate(90f * geometry.quarterTurns)
 }
 
-internal fun applyGeometry(original: Bitmap, geometry: Geometry): Bitmap {
+internal fun applyEdit(original: Bitmap, document: EditDocument): Bitmap {
+    val geometry = document.geometry
     val boxWidth = (geometry.width * original.width).roundToInt().coerceIn(1, original.width)
     val boxHeight = (geometry.height * original.height).roundToInt().coerceIn(1, original.height)
     var centerX = geometry.centerX * original.width
@@ -130,7 +137,8 @@ internal fun applyGeometry(original: Bitmap, geometry: Geometry): Bitmap {
 
     // Deep color formats can't be drawn on here or saved as JPEG.
     val keepsColors = original.config == Bitmap.Config.ARGB_8888
-    val colorSpace = original.colorSpace.takeIf { keepsColors }
+    val colorSpace = original.colorSpace
+        .takeIf { keepsColors && (document.keepsColors || canColorIn(it)) }
         ?: ColorSpace.get(ColorSpace.Named.SRGB)
     val result = createBitmap(
         width,
@@ -140,28 +148,55 @@ internal fun applyGeometry(original: Bitmap, geometry: Geometry): Bitmap {
         colorSpace,
     )
     drawTransformed(original, result, matrix, smooth = geometry.angle != 0f)
+    applyColors(result, document)
     if (Build.VERSION.SDK_INT >= 34) {
-        original.gainmap?.let { result.gainmap = transformGainmap(it, original, result, matrix) }
+        original.gainmap?.let {
+            val saturation = remainingSaturation(document)
+            result.gainmap = transformGainmap(it, original, result, matrix, saturation)
+        }
     }
     return result
 }
 
+/** How much color the edit leaves, from 0 for black and white up to 1. */
+private fun remainingSaturation(document: EditDocument): Float {
+    val own = 1 + min(0f, document.adjustments.saturation)
+    val filter = document.filter ?: return own
+    return own * (1 + min(0f, filter.filter.look.saturation) * filter.strength)
+}
+
 /** Fills all of [to]. A shader repeats edge pixels where rounding would leave gaps. */
-private fun drawTransformed(from: Bitmap, to: Bitmap, matrix: Matrix, smooth: Boolean) {
+private fun drawTransformed(
+    from: Bitmap,
+    to: Bitmap,
+    matrix: Matrix,
+    smooth: Boolean,
+    colorFilter: ColorFilter? = null,
+) {
     val shader = BitmapShader(from, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     shader.setLocalMatrix(matrix)
     shader.filterMode =
         if (smooth) BitmapShader.FILTER_MODE_LINEAR else BitmapShader.FILTER_MODE_NEAREST
-    Canvas(to).drawPaint(Paint().apply { this.shader = shader })
+    val paint = Paint().apply {
+        this.shader = shader
+        this.colorFilter = colorFilter
+    }
+    Canvas(to).drawPaint(paint)
 }
 
-/** A gain map is a second, usually smaller, image that brightens the first on HDR screens. */
+/**
+ * A gain map is a second, usually smaller, image that brightens the first on HDR screens.
+ *
+ * It can brighten each color differently, which would tint a black and white image. So it loses as
+ * much color as the image does.
+ */
 @RequiresApi(34)
 private fun transformGainmap(
     gainmap: Gainmap,
     original: Bitmap,
     result: Bitmap,
     matrix: Matrix,
+    saturation: Float,
 ): Gainmap {
     val contents = gainmap.gainmapContents
     val scaleX = original.width / contents.width.toFloat()
@@ -178,13 +213,22 @@ private fun transformGainmap(
         postConcat(matrix)
         postScale(width / result.width.toFloat(), height / result.height.toFloat())
     }
-    drawTransformed(contents, transformed, gainmapMatrix, smooth = true)
+    // Those with a single channel have no color to lose.
+    val desaturate = if (saturation < 1 && contents.config != Bitmap.Config.ALPHA_8) {
+        ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(saturation) })
+    } else {
+        null
+    }
+    fun evened(channels: FloatArray) = channels.average().toFloat().let { mean ->
+        FloatArray(3) { mean + (channels[it] - mean) * saturation }
+    }
+    drawTransformed(contents, transformed, gainmapMatrix, smooth = true, desaturate)
     return Gainmap(transformed).apply {
-        gainmap.ratioMin.let { setRatioMin(it[0], it[1], it[2]) }
-        gainmap.ratioMax.let { setRatioMax(it[0], it[1], it[2]) }
-        gainmap.gamma.let { setGamma(it[0], it[1], it[2]) }
-        gainmap.epsilonSdr.let { setEpsilonSdr(it[0], it[1], it[2]) }
-        gainmap.epsilonHdr.let { setEpsilonHdr(it[0], it[1], it[2]) }
+        evened(gainmap.ratioMin).let { setRatioMin(it[0], it[1], it[2]) }
+        evened(gainmap.ratioMax).let { setRatioMax(it[0], it[1], it[2]) }
+        evened(gainmap.gamma).let { setGamma(it[0], it[1], it[2]) }
+        evened(gainmap.epsilonSdr).let { setEpsilonSdr(it[0], it[1], it[2]) }
+        evened(gainmap.epsilonHdr).let { setEpsilonHdr(it[0], it[1], it[2]) }
         displayRatioForFullHdr = gainmap.displayRatioForFullHdr
         minDisplayRatioForHdrTransition = gainmap.minDisplayRatioForHdrTransition
         if (Build.VERSION.SDK_INT >= 36) {

@@ -146,6 +146,39 @@ class ImageRendererTest {
         }
     }
 
+    @Test
+    fun blackAndWhiteTakesTheColorOutOfHdrGainMaps() {
+        assumeTrue(Build.VERSION.SDK_INT >= 34)
+        val image = quarters(400, 300)
+        val contents = Bitmap.createBitmap(100, 75, Bitmap.Config.ARGB_8888)
+        contents.eraseColor(Color.rgb(200, 100, 50))
+        image.gainmap = Gainmap(contents).apply { setRatioMax(8f, 4f, 2f) }
+        val result = applyEdit(image, EditDocument(filter = AppliedFilter(Filter.Mono)))
+        val gainmap = result.gainmap!!
+        assertEquals(gainmap.ratioMax[0], gainmap.ratioMax[2], 0.001f)
+        val pixel = gainmap.gainmapContents.getPixel(50, 40)
+        assertEquals(Color.red(pixel), Color.blue(pixel))
+        assertTrue(Color.red(pixel) in 90..140)
+    }
+
+    @Test
+    fun exportsFiftyMegapixelsWithColors() {
+        val large = quarters(8160, 6144)
+        save(large, Bitmap.CompressFormat.JPEG)
+        large.recycle()
+        val document = EditDocument(
+            adjustments = Adjustments(exposure = 0.2f, shadows = 0.5f),
+            filter = AppliedFilter(Filter.Film),
+        )
+        val started = System.nanoTime()
+        render(context, source(input), document, output)
+        println("A 50 MP export with colors took ${(System.nanoTime() - started) / 1_000_000} ms")
+        assertEquals(PixelSize(8160, 6144), loadPreview(source(output)).fullSize)
+    }
+
+    private fun applyGeometry(image: Bitmap, geometry: Geometry) =
+        applyEdit(image, EditDocument(geometry = geometry))
+
     private fun gain(map: Bitmap, x: Int, y: Int) = map.getPixel(x, y).let {
         if (map.config == Bitmap.Config.ALPHA_8) Color.alpha(it) else Color.red(it)
     }

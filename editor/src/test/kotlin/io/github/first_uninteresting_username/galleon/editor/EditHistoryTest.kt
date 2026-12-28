@@ -34,4 +34,23 @@ class EditHistoryTest {
         assertEquals(history, restored)
         assertTrue(restored.canRedo)
     }
+
+    @Test
+    fun keepsColorsAndReadsEditsFromBeforeTheyExisted() {
+        val document = EditDocument(
+            adjustments = Adjustments(contrast = 0.5f),
+            filter = AppliedFilter(Filter.Mono, 0.4f),
+        )
+        assertEquals(document, Json.decodeFromString<EditDocument>(Json.encodeToString(document)))
+        val old = """{"version":1,"geometry":{"quarterTurns":1}}"""
+        assertEquals(turned, Json.decodeFromString<EditDocument>(old))
+    }
+
+    @Test
+    fun everyAdjustmentChangesItsOwnValue() {
+        for (adjustment in Adjustment.entries) {
+            val changed = adjustment.set(Adjustments(), 0.5f)
+            assertEquals(listOf(adjustment), Adjustment.entries.filter { it.get(changed) != 0f })
+        }
+    }
 }
