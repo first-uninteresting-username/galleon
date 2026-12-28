@@ -39,6 +39,8 @@
           ];
           JAVA_HOME = pkgs.jdk21.home;
           ANDROID_HOME = sdk;
+          # GitHub runners preset this, and Gradle rejects two different paths.
+          ANDROID_SDK_ROOT = sdk;
           # The aapt2 that Gradle downloads does not run on NixOS.
           GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildToolsVersion}/aapt2";
         };
