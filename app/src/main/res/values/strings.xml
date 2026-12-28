@@ -5,6 +5,7 @@
     <string name="favorites">Favorites</string>
     <string name="trash">Trash</string>
     <string name="settings">Settings</string>
+    <!-- The name of an album for files that are in no folder. -->
     <string name="unnamed_album">Other files</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
@@ -29,8 +30,11 @@
     <string name="cannot_open_image">Galleon can\'t open this image</string>
     <string name="cannot_save_image">The image couldn\'t be saved</string>
     <string name="not_enough_memory">Not enough free memory for an image of this size</string>
+    <!-- What tapping a video does, read aloud as "Double tap to show or hide the controls". -->
+    <string name="toggle_controls">show or hide the controls</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <!-- Read aloud by screen readers, for the slider below a video. -->
     <string name="seek">Position in video</string>
     <string name="restore">Restore</string>
     <string name="delete_forever">Delete forever</string>
@@ -46,6 +50,7 @@
         <item quantity="one">You can share up to %d item at once</item>
         <item quantity="other">You can share up to %d items at once</item>
     </plurals>
+    <!-- Read aloud by screen readers. The value is a date and time. -->
     <string name="photo_description">Photo, %s</string>
     <string name="video_description">Video, %s</string>
 
@@ -63,6 +68,29 @@
     <string name="manage_media_title">Fewer confirmation dialogs</string>
     <string name="manage_media_on">On. Android doesn\'t ask again when you move items to the trash.</string>
     <string name="manage_media_off">Off. Allow media management to stop Android asking each time you move items to the trash.</string>
+    <string name="originals_title">Kept originals</string>
+    <string name="originals_none">None. When you edit a photo, Galleon keeps the original here if it isn\'t stored elsewhere.</string>
+    <!-- The second value is a file size, such as "24 MB". -->
+    <plurals name="originals_kept">
+        <item quantity="one">%1$d original, %2$s. It lets you undo or change your edit later.</item>
+        <item quantity="other">%1$d originals, %2$s. They let you undo or change your edits later.</item>
+    </plurals>
+    <string name="originals_delete_title">Delete kept originals?</string>
+    <string name="originals_delete_message">Your edited photos stay as they are, but you can no longer restore their originals or change their edits. This can\'t be undone.</string>
+    <plurals name="originals_unused">
+        <item quantity="one">Only %1$d whose photo no longer exists (%2$s)</item>
+        <item quantity="other">Only %1$d whose photos no longer exist (%2$s)</item>
+    </plurals>
+    <plurals name="originals_all">
+        <item quantity="one">All %1$d (%2$s)</item>
+        <item quantity="other">All %1$d (%2$s)</item>
+    </plurals>
+    <string name="originals_unused_hint">Photos on a removed memory card, or hidden by Storage Scopes, also look as if they no longer exist.</string>
+    <string name="originals_delete">Delete</string>
+    <string name="cancel">Cancel</string>
     <string name="missing_photos_title">Missing photos?</string>
     <string name="missing_photos_message">Check the photo permission in app settings. On GrapheneOS, Storage Scopes can hide photos even though access looks complete.</string>
+    <!-- The app's name and version, such as "Galleon 1.0". -->
+    <string name="about_title">Galleon %s</string>
+    <string name="about_message">Free software under the GNU GPL, version 3 or later. Open the source code on GitHub.</string>
 </resources>

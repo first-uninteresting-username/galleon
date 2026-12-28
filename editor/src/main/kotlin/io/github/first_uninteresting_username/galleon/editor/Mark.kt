@@ -242,6 +242,26 @@ internal fun Mark.withHandleAt(index: Int, point: Vector): Mark = when (this) {
     }
 }
 
+/** Changes the length of both sides, but not the width of lines. The middle stays in place. */
+internal fun Mark.enlarged(factor: Float): Mark = when (this) {
+    is LineMark -> {
+        val (start, end) = handles
+        val middle = (start + end) * 0.5f
+        val newStart = middle + (start - middle) * factor
+        val newEnd = middle + (end - middle) * factor
+        copy(startX = newStart.x, startY = newStart.y, endX = newEnd.x, endY = newEnd.y)
+    }
+    is ShapeMark -> copy(box = box.enlarged(factor))
+    is HiddenMark -> copy(box = box.enlarged(factor))
+    is StrokeMark, is TextMark -> {
+        val center = frame.center
+        withHandleAt(0, center + (handles.single() - center) * factor)
+    }
+}
+
+private fun Box.enlarged(factor: Float) =
+    copy(width = max(width * factor, MIN_BOX), height = max(height * factor, MIN_BOX))
+
 private fun Box.withCornerAt(index: Int, point: Vector): Box {
     val resized = Box.between(corners[(index + 2) % 4], point, angle)
     return resized.copy(

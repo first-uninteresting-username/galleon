@@ -217,6 +217,40 @@ internal class MarkupState(
         marks = marks.mapIndexed { i, mark -> if (i == index) change(mark) else mark }
     }
 
+    // Single steps, for those who can't use gestures.
+
+    val canAddInMiddle
+        get() = when (tool) {
+            Tool.Select, Tool.Pen, Tool.Highlighter, Tool.Eraser -> false
+            Tool.Hide, Tool.Text, Tool.Arrow, Tool.Line, Tool.Rectangle, Tool.Ellipse -> true
+        }
+
+    /** Uses the tool as if a finger went from one side of [middle] to the other. */
+    fun addInMiddle(middle: Vector, distance: Vector, view: MarkView) {
+        deselect()
+        if (tool == Tool.Text) {
+            textEntry = TextEntry("", null, middle)
+            return
+        }
+        start(middle - distance, 0, view)
+        move(middle + distance, 1, view)
+        end(view)
+    }
+
+    fun selectNext() {
+        if (marks.isNotEmpty()) selected = ((selected ?: -1) + 1) % marks.size
+    }
+
+    fun moveSelected(distance: Vector) {
+        changeSelected { it.moved(distance) }
+        onFinish()
+    }
+
+    fun enlargeSelected(factor: Float) {
+        changeSelected { it.enlarged(factor) }
+        onFinish()
+    }
+
     // One finger on the image.
 
     private sealed interface Action {

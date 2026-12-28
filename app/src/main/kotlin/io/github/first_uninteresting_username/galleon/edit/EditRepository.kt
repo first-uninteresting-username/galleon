@@ -33,6 +33,15 @@ class EditSession(
 
 class SavedEdit(val uri: Uri, val lostHdr: Boolean, val mayLackLocation: Boolean)
 
+/** The unedited images that Galleon keeps for reverting and re-editing. */
+data class KeptOriginals(
+    val count: Int,
+    val bytes: Long,
+    /** Those whose edited photos all seem to be deleted. */
+    val unusedCount: Int,
+    val unusedBytes: Long,
+)
+
 /** Opens images with their earlier edits and saves new ones. All functions block. */
 class EditRepository(
     private val context: Context,
@@ -115,6 +124,29 @@ class EditRepository(
         store.remove(interrupted)
         return SavedEdit(session.file.uri, lostHdr = false, mayLackLocation = false)
     }
+
+    fun keptOriginals(): KeptOriginals {
+        val all = removableOriginals()
+        val unused = all.filterValues(::isUnused)
+        fun sizeOf(originals: Map<String, List<EditRecord>>) =
+            originals.keys.sumOf { store.originalFile(it).length() }
+        return KeptOriginals(all.size, sizeOf(all), unused.size, sizeOf(unused))
+    }
+
+    /** The edited photos stay as they are, but can't be reverted or re-edited afterwards. */
+    fun deleteOriginals(onlyUnused: Boolean) {
+        val originals = removableOriginals()
+        val unwanted = if (onlyUnused) originals.filterValues(::isUnused) else originals
+        store.remove(unwanted.values.flatten().toSet())
+    }
+
+    /** Leaves out photos damaged by an interrupted save, whose original is the only good version. */
+    private fun removableOriginals() = store.recordsByOriginal().filterValues { records ->
+        records.all { it.isComplete || files.isDeleted(it.key.toUri(), it.name, it.size) }
+    }
+
+    private fun isUnused(records: List<EditRecord>) =
+        records.all { files.isDeleted(it.key.toUri(), it.name, it.size) }
 
     private fun <T> withRendered(
         session: EditSession,

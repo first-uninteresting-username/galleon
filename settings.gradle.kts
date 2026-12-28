@@ -17,3 +17,5 @@ dependencyResolutionManagement {
 rootProject.name = "galleon"
 
 include(":app", ":media", ":editor")
+
+if (providers.gradleProperty("baselineProfile").isPresent) include(":baselineprofile")

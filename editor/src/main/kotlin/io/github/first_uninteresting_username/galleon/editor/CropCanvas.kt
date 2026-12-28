@@ -32,9 +32,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
@@ -63,6 +68,7 @@ internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
     val markPainter = remember(state) { MarkPainter(state.preview.bitmap, isOnScreen = true) }
     val mode = state.mode
     val isCropMode = mode == EditorMode.Crop
+    val resources = LocalResources.current
     val description = stringResource(
         when (mode) {
             EditorMode.Crop -> R.string.editor_canvas
@@ -88,7 +94,15 @@ internal fun ImageCanvas(state: EditorState, modifier: Modifier = Modifier) {
                     else -> compareGesture(state)
                 }
             }
-            .semantics { contentDescription = description },
+            .semantics {
+                contentDescription = description
+                if (state.mode == EditorMode.Markup) {
+                    selectionLabel(state.markup, resources)?.let { stateDescription = it }
+                }
+                customActions = canvasActions(state, resources)
+                // Says what an action did.
+                liveRegion = LiveRegionMode.Polite
+            },
     ) {
         if (state.viewport == Size.Zero) return@Canvas
         val pose = state.pose

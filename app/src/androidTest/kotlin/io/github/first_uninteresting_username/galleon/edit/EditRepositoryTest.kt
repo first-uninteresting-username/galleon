@@ -97,6 +97,30 @@ class EditRepositoryTest {
         assertEquals(0, File(history, "originals").list()!!.size)
     }
 
+    @Test
+    fun originalsOfDeletedPhotosCanBeCleared() {
+        val (kept, deleted) = List(2) { insertImage() }
+        for (image in listOf(kept, deleted)) repository.overwrite(repository.open(image), leftHalf)
+        assertEquals(0, repository.keptOriginals().unusedCount)
+
+        context.contentResolver.delete(deleted, null, null)
+        created.remove(deleted)
+        val originals = repository.keptOriginals()
+        assertEquals(2, originals.count)
+        assertEquals(1, originals.unusedCount)
+        assertEquals(originals.bytes, originals.unusedBytes * 2)
+
+        repository.deleteOriginals(onlyUnused = true)
+        assertEquals(1, repository.keptOriginals().count)
+        assertTrue(repository.open(kept).canRevert)
+
+        repository.deleteOriginals(onlyUnused = false)
+        assertEquals(0, repository.keptOriginals().count)
+        // The edited photo is still there, as a flat image.
+        assertEquals(PixelSize(100, 100), repository.open(kept).preview.fullSize)
+        assertNull(repository.open(kept).record)
+    }
+
     private fun sizeOf(uri: Uri): PixelSize {
         // A new history doesn't know the edit, so this sees the file as it is.
         val plain = EditRepository(context, files, EditStore(File(history, "none")))

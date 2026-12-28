@@ -53,7 +53,15 @@ class EditStore(private val directory: File) {
     fun put(record: EditRecord) = write(records.filter { it.key != record.key } + record)
 
     @Synchronized
-    fun remove(record: EditRecord) = write(records - record)
+    fun remove(record: EditRecord) = remove(setOf(record))
+
+    @Synchronized
+    fun remove(unwanted: Set<EditRecord>) = write(records - unwanted)
+
+    /** The records that need an original kept here, by its name. */
+    @Synchronized
+    fun recordsByOriginal(): Map<String, List<EditRecord>> =
+        records.filter { it.original != null }.groupBy { checkNotNull(it.original) }
 
     /** Keeps the contents of [stream] until no record refers to them. */
     fun addOriginal(stream: InputStream): String {

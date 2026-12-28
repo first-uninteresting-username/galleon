@@ -1,10 +1,10 @@
 # Galleon plan
 
-Status: milestone 5 is built, 2026-12-28. Still to check on the phone: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
+Status: milestone 6 is in progress, 2026-12-28. Still to do: look at the new screens on the phone with large text, TalkBack and right-to-left layout, record the performance profile, create the signing key, and publish 0.1.0. Also still to check there: scrolling, Storage Scopes, the screenshot edit button, and saving from the editor screen.
 
 ## Goal
 
-Galleon is an Android gallery with one built-in editor for both photos and screenshots. It uses Material 3 Expressive, works fully offline, and is distributed through GitHub and F-Droid.
+Galleon is an Android gallery with one built-in editor for both photos and screenshots. It uses Material 3 Expressive, works fully offline, and is distributed through GitHub.
 
 ### In the first release
 
@@ -23,7 +23,7 @@ AI tools, RAW development, curves and masks, video editing, cloud sync, a locked
 | Topic | Decision |
 |---|---|
 | Android version | 13 and later (`minSdk 33`), targeting SDK 37 and compiled against 37.2, which Compose requires |
-| Distribution | GitHub and F-Droid; no proprietary libraries |
+| Distribution | GitHub releases only; no proprietary libraries |
 | Network | No `INTERNET` permission |
 | Editors | One editor for photos and screenshots |
 | Saving | "Save as copy" by default; "Overwrite" is also offered |
@@ -45,7 +45,7 @@ Latest stable versions on 2026-12-28. All are in use and work together.
 | Video | Media3 ExoPlayer 1.11.2 |
 | Edit history | One JSON file, kotlinx.serialization 1.13.0. It holds too few records to need a database. |
 | Settings | DataStore 1.3.0 |
-| Drawing | Ink 1.0.0 (Apache-2.0). Contains a 2 MB native library from Google's Maven repository, so check it against F-Droid's rules before submitting. |
+| Drawing | Ink 1.0.0 (Apache-2.0). Contains a 2 MB native library. |
 | Metadata | ExifInterface 1.4.2 |
 
 Dependencies are passed through constructors; there is no injection framework. A Nix dev shell in this repository supplies the JDK and tools. `dev.sh` installs a separate "Galleon Dev" app on a connected phone and applies code changes on save, using the experimental Compose Hot Reload plugin, which other builds do not load.
@@ -109,7 +109,7 @@ Colors are calculated in Display P3, so adjusting an image with a wider color sp
 
 Limits to state in the app:
 - Uninstalling Galleon deletes backups and edit history.
-- Backups stay in private storage even after the edited photo is deleted. Milestone 6 needs a way to clear them.
+- Backups stay in private storage even after the edited photo is deleted, until the user clears them in the settings.
 - If the source of a copy is deleted, the copy can only be edited as a flat image.
 - Blurred or pixelated text can sometimes be recovered. Solid fill is the default for hiding things.
 
@@ -180,9 +180,11 @@ First, test whether Ink strokes can be saved, reopened and exported at full size
 **Done when:** every item can be selected, changed and deleted after reopening an edit, and solid-filled areas contain none of the original pixels in the export.
 
 ### 6. Release
-TalkBack, large text, clearing old backups, tablet and foldable layouts, translations setup, performance profiles, signing, store text and screenshots, GitHub release, F-Droid submission.
+TalkBack, large text, clearing old backups, tablet and foldable layouts, translations setup, performance profiles, signing, GitHub release.
 
-**Done when:** a signed release is on GitHub and the F-Droid request is submitted.
+Crop and markup offer screen reader actions in place of gestures. The translation setup lists languages automatically; there are no translations yet. How to release is described in `CONTRIBUTING.md`.
+
+**Done when:** a signed release is on GitHub.
 
 ## Testing
 
@@ -205,4 +207,3 @@ Test images include every EXIF orientation, transparency, wide color, HDR, very 
 | Overwriting damages an original | Backup first, checked temporary file, copy as the default |
 | Edit history loses track of a file whose MediaStore ID changes | Also compare name, size and date; fall back to editing it as a flat image |
 | GPU differences between phones | Reference tests with a small tolerance, plus checks on the phone |
-| F-Droid rejects the build | Check every dependency's license and origin when it is added |

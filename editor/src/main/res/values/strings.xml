@@ -20,9 +20,11 @@
     <string name="editor_less_tilt">Tilt left</string>
     <string name="editor_more_tilt">Tilt right</string>
     <string name="editor_degrees">%1$.1f°</string>
+    <!-- A crop with any proportions. -->
     <string name="editor_shape_free">Free</string>
     <string name="editor_shape_original">Original</string>
     <string name="editor_shape_square">Square</string>
+    <!-- The proportions of a crop, such as 4:3. -->
     <string name="editor_shape_ratio">%1$d:%2$d</string>
     <string name="editor_canvas">Photo with crop frame</string>
     <string name="editor_saving">Saving</string>
@@ -31,8 +33,10 @@
     <string name="editor_filters">Filters</string>
     <string name="editor_compare">Compare with original colors</string>
     <string name="editor_photo">Photo. Hold to compare with the original colors.</string>
+    <!-- The value of an adjustment, such as +25. -->
     <string name="editor_signed">%1$+d</string>
     <string name="editor_percent">%1$d%%</string>
+    <!-- The names of adjustments. -->
     <string name="editor_exposure">Exposure</string>
     <string name="editor_contrast">Contrast</string>
     <string name="editor_highlights">Highlights</string>
@@ -44,6 +48,7 @@
     <string name="editor_saturation">Saturation</string>
     <string name="editor_vibrance">Vibrance</string>
     <string name="editor_strength">Filter strength</string>
+    <!-- The names of filters. They describe a mood and need no literal translation. -->
     <string name="editor_filter_none">None</string>
     <string name="editor_filter_vivid">Vivid</string>
     <string name="editor_filter_golden">Golden</string>
@@ -69,9 +74,24 @@
     <string name="editor_size">Size</string>
     <string name="editor_edit_text">Edit text</string>
     <string name="editor_delete">Delete</string>
+    <!-- Actions that screen readers offer in place of gestures. -->
+    <string name="editor_crop_closer">Crop closer</string>
+    <string name="editor_crop_wider">Crop wider</string>
+    <string name="editor_move_left">Move left</string>
+    <string name="editor_move_right">Move right</string>
+    <string name="editor_move_up">Move up</string>
+    <string name="editor_move_down">Move down</string>
+    <string name="editor_add_in_middle">Add in the middle</string>
+    <string name="editor_select_next">Select next item</string>
+    <string name="editor_larger">Larger</string>
+    <string name="editor_smaller">Smaller</string>
+    <string name="editor_hidden_area">Hidden area</string>
+    <!-- Read aloud by screen readers, such as "Arrow selected, 2 of 5". -->
+    <string name="editor_selected">%1$s selected, %2$d of %3$d</string>
     <string name="editor_done">Done</string>
     <string name="editor_eraser_hint">Touch what you want to remove</string>
     <string name="editor_select_hint">Tap something to change it</string>
+    <!-- How an area is hidden: with a solid color, blurred or pixelated. -->
     <string name="editor_hide_solid">Solid</string>
     <string name="editor_hide_blur">Blur</string>
     <string name="editor_hide_pixelate">Pixelate</string>

@@ -316,6 +316,39 @@ class EditorState(
         setCrop(math.panned(math.zoomed(geometry, zoom), Vector(pan.x / scale, pan.y / scale)))
     }
 
+    // Single steps, for those who can't use gestures.
+
+    internal fun zoomCrop(factor: Float) {
+        animateTo(math.zoomed(geometry, factor))
+        commit()
+    }
+
+    /** Moves the crop by a tenth of its size. [x] and [y] are -1, 0 or 1. */
+    internal fun moveCrop(x: Int, y: Int) {
+        val (width, height) = math.outputSize(geometry)
+        // The image goes the other way.
+        animateTo(math.panned(geometry, Vector(-x * width * MOVE_STEP, -y * height * MOVE_STEP)))
+        commit()
+    }
+
+    /** From a distance on the output, as a fraction of its size, to the coordinates of marks. */
+    private fun onMarks(x: Float, y: Float): Vector {
+        val (width, height) = math.outputSize(geometry)
+        return math.toImage(geometry, Vector(x * width, y * height)) * unitsPerPixel(preview.fullSize)
+    }
+
+    internal fun addMarkInMiddle() {
+        val units = unitsPerPixel(preview.fullSize)
+        val middle = Vector(
+            geometry.centerX * preview.fullSize.width * units,
+            geometry.centerY * preview.fullSize.height * units,
+        )
+        markup.addInMiddle(middle, onMarks(0.125f, 0.125f), markView())
+    }
+
+    internal fun moveSelectedMark(x: Int, y: Int) =
+        markup.moveSelected(onMarks(x * MOVE_STEP, y * MOVE_STEP))
+
     /** Records the finished gesture and brings the new crop back to the middle. */
     internal fun finishGesture() {
         isCropping = false
@@ -365,5 +398,6 @@ class EditorState(
     internal companion object {
         const val MAX_TILT = 45f
         const val MAX_ZOOM = 8f
+        private const val MOVE_STEP = 0.1f
     }
 }

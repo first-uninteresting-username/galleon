@@ -234,6 +234,39 @@ class MarkTest {
         assertEquals(3f, state.zoom, 0.001f)
     }
 
+    @Test
+    fun marksCanBeAddedAndMovedWithoutGestures() {
+        // Sideways and mirrored, so that the directions on the image differ from those on screen.
+        val state = EditorState(
+            Preview(photo(Color.GREEN), size, "image/png"),
+            EditHistory(EditDocument(geometry = Geometry(flipped = true, quarterTurns = 1))),
+            EditorMode.Markup,
+        ) {}
+        val screen = Size(1000f, 1000f)
+        state.viewport = screen
+        fun onScreen(): FloatArray {
+            val center = checkNotNull(state.markup.selectedMark).frame.center
+            return floatArrayOf(center.x, center.y).also(state.marksToScreen(screen)::mapPoints)
+        }
+        for (tool in Tool.entries.filter { it != Tool.Text }) {
+            state.markup.chooseTool(tool)
+            if (!state.markup.canAddInMiddle) continue
+            state.addMarkInMiddle()
+            assertEquals(500f, onScreen()[0], 1f)
+            assertEquals(500f, onScreen()[1], 1f)
+        }
+        state.moveSelectedMark(1, 0)
+        assertEquals(500f, onScreen()[1], 1f)
+        assertTrue(onScreen()[0] > 550f)
+
+        val count = state.markup.marks.size
+        val last = state.markup.selected
+        repeat(count) { state.markup.selectNext() }
+        assertEquals(last, state.markup.selected)
+        repeat(count + 1) { state.undo() }
+        assertTrue(state.markup.marks.isEmpty())
+    }
+
     private fun IntRange.of(center: Int) = first + center..last + center
 
     private fun MarkupState.tap(point: Vector) {

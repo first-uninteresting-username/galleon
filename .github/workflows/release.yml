@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Holds the signing key. Only tags starting with "v" should be allowed to use it.
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - name: Write the signing key
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: base64 --decode <<< "$KEYSTORE" > "$RUNNER_TEMP/release.keystore"
+      - name: Build and check
+        env:
+          GALLEON_KEYSTORE: ${{ runner.temp }}/release.keystore
+          GALLEON_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        # The configuration cache would write the password to disk.
+        run: nix develop --command ./gradlew build --no-configuration-cache
+      - name: Prepare the files
+        run: nix develop --command ./prepare-release.sh "$GITHUB_REF_NAME"
+      # A draft, so that it can be tried before it is published by hand.
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" build/release/*
+          --draft --verify-tag --title "Galleon ${GITHUB_REF_NAME#v}"
+          --notes-file build/release-notes.md

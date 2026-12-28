@@ -98,6 +98,7 @@ internal fun MarkupControls(state: EditorState) {
     HorizontalFloatingToolbar(
         expanded = true,
         modifier = Modifier
+            .selectableGroup()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {

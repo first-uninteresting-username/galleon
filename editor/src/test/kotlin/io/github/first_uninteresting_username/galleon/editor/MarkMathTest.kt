@@ -19,6 +19,14 @@ class MarkMathTest {
     }
 
     @Test
+    fun enlargingKeepsTheMiddle() {
+        val line = LineMark(0f, 0f, 100f, 40f, 0, 5f, isArrow = true)
+        assertEquals(line.copy(startX = -50f, startY = -20f, endX = 150f, endY = 60f), line.enlarged(2f))
+        val hidden = HiddenMark(Box(100f, 200f, 80f, 40f, angle = 30f), HideStyle.Solid, 0)
+        assertEquals(hidden.copy(box = Box(100f, 200f, 160f, 80f, 30f)), hidden.enlarged(2f))
+    }
+
+    @Test
     fun outlinesAreTouchedAtTheirEdgeOnly() {
         for (isEllipse in listOf(false, true)) {
             val shape = ShapeMark(Box(500f, 500f, 400f, 200f), 0, 10f, isEllipse)

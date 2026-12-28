@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
+import android.os.Bundle
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.os.Process
@@ -71,6 +72,30 @@ class ImageFiles(private val context: Context) {
                 modifiedAt = stat.st_mtime,
             )
         }
+    }
+
+    /**
+     * Whether an image has disappeared from MediaStore, also under a new ID. The trash doesn't count
+     * as deleted. False if that can't be known, but wrong for photos hidden by Storage Scopes and
+     * for those on a memory card that was removed.
+     */
+    fun isDeleted(uri: Uri, name: String, size: Long): Boolean {
+        val id = mediaId(uri) ?: return false
+        if (!isGranted(READ_MEDIA_IMAGES)) return false
+        val query = Bundle().apply {
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SELECTION,
+                "${MediaColumns._ID} = ? OR (${MediaColumns.DISPLAY_NAME} = ? AND ${MediaColumns.SIZE} = ?)",
+            )
+            putStringArray(
+                ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                arrayOf(id.toString(), name, size.toString()),
+            )
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+        }
+        return resolver.query(IMAGES, arrayOf(MediaColumns._ID), query, null)
+            ?.use { it.count == 0 } == true
     }
 
     /** Android removes the location from photos unless the app asks for the unchanged file. */

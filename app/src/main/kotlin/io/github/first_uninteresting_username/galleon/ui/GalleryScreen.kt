@@ -8,6 +8,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -30,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -130,6 +133,7 @@ fun GalleryScreen(
             }
         },
     ) { padding ->
+        val direction = LocalLayoutDirection.current
         Box(Modifier.fillMaxSize()) {
             if (sections.isEmpty()) {
                 empty(Modifier.padding(padding))
@@ -150,6 +154,9 @@ fun GalleryScreen(
                     onThumbnailSizeChange = onThumbnailSizeChange,
                     state = gridState,
                     contentPadding = PaddingValues(
+                        // A camera cutout or the navigation buttons, when turned sideways.
+                        start = padding.calculateStartPadding(direction),
+                        end = padding.calculateEndPadding(direction),
                         top = padding.calculateTopPadding(),
                         // Room to scroll the last row out from under the toolbar.
                         bottom = padding.calculateBottomPadding() + 96.dp,
@@ -165,6 +172,7 @@ fun GalleryScreen(
                         .align(Alignment.TopEnd)
                         .padding(
                             top = padding.calculateTopPadding() + 8.dp,
+                            end = padding.calculateEndPadding(direction),
                             bottom = padding.calculateBottomPadding() + 8.dp,
                         ),
                 )

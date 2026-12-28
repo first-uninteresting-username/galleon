@@ -1,3 +1,4 @@
+import androidx.baselineprofile.gradle.consumer.BaselineProfileConsumerExtension
 import com.android.build.api.artifact.SingleArtifact
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -7,12 +8,24 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.multiplatform) apply false
     alias(libs.plugins.compose.hot.reload) apply false
+    alias(libs.plugins.baseline.profile) apply false
 }
 
 // Experimental, so only dev.sh turns it on. Normal and release builds never include it.
 if (providers.gradleProperty("hotReload").isPresent) {
     apply(plugin = libs.plugins.compose.multiplatform.get().pluginId)
     apply(plugin = libs.plugins.compose.hot.reload.get().pluginId)
+}
+
+// Adds two build types, so it is only on while a profile is made. See CONTRIBUTING.md.
+if (providers.gradleProperty("baselineProfile").isPresent) {
+    apply(plugin = libs.plugins.baseline.profile.get().pluginId)
+    dependencies { "baselineProfile"(project(":baselineprofile")) }
+    configure<BaselineProfileConsumerExtension> {
+        // Where release builds look for it, with or without the plugin.
+        mergeIntoMain = true
+        baselineProfileOutputDir = "baselineProfiles"
+    }
 }
 
 android {
@@ -37,7 +50,29 @@ android {
         resValues = true
     }
 
+    androidResources {
+        // Lists the translated languages in Android's settings for this app.
+        generateLocaleConfig = true
+    }
+
+    signingConfigs {
+        // Set by the release workflow. Without it, release builds are not signed.
+        providers.environmentVariable("GALLEON_KEYSTORE").orNull?.let { keystore ->
+            create("release") {
+                val password = providers.environmentVariable("GALLEON_KEYSTORE_PASSWORD").get()
+                storeFile = file(keystore)
+                storePassword = password
+                keyAlias = "galleon"
+                keyPassword = password
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // The fake languages en-XA and ar-XB, for finding text that is fixed or doesn't fit.
+            isPseudoLocalesEnabled = true
+        }
         // A separate app, so that live reload's network access never reaches the real one.
         configureEach {
             if (name != "release") {
@@ -47,13 +82,14 @@ android {
             }
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
 
-    // F-Droid rejects the encrypted dependency list that is added by default.
+    // By default, a list of dependencies that only Google can read is added to the app.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -24,8 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -41,6 +44,7 @@ internal fun AdjustControls(state: EditorState) {
     ValueSlider(state)
     Row(
         modifier = Modifier
+            .selectableGroup()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -88,14 +92,19 @@ private fun ValueSlider(state: EditorState) {
 private fun AdjustmentButton(state: EditorState, adjustment: Adjustment) {
     // As of the last step, because the slider already shows the value during a drag.
     val value = adjustment.get(state.history.current.adjustments)
-    val description = labelOf(value)
+    val label = stringResource(adjustment.label)
+    val valueLabel = labelOf(value)
     ToggleButton(
         checked = state.selectedAdjustment == adjustment,
         onCheckedChange = { state.selectedAdjustment = adjustment },
-        modifier = Modifier.semantics { stateDescription = description },
+        modifier = Modifier.semantics {
+            role = Role.RadioButton
+            // Not the state, which tells whether this is the selected one.
+            contentDescription = "$label, $valueLabel"
+        },
     ) {
         Box {
-            Text(stringResource(adjustment.label))
+            Text(label)
             if (value != 0f) {
                 // Marks what has been changed.
                 Box(

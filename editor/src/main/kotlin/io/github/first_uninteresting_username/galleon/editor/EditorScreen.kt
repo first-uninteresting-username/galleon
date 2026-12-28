@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -52,13 +53,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 private val CONTROLS_HEIGHT = 224.dp
+
+/** Longer sliders are harder to use on a tablet, not easier. */
+private val CONTROLS_WIDTH = 600.dp
 
 /** What can be done with an edit besides saving a copy. */
 data class SaveOptions(val canOverwrite: Boolean, val canRevert: Boolean)
@@ -91,7 +98,9 @@ fun EditorScreen(
                 .safeDrawingPadding(),
         ) {
             val isWide = maxWidth > maxHeight
-            Column {
+            // With large text the controls scroll, so that the image keeps its share.
+            val maxControlsHeight = maxHeight * 0.55f
+            Column(if (isSaving) Modifier.clearAndSetSemantics {} else Modifier) {
                 TopBar(state, isChanged, options, onSaveCopy, onOverwrite, onRevert, ::close)
                 if (isWide) {
                     Row(Modifier.weight(1f)) {
@@ -116,7 +125,13 @@ fun EditorScreen(
                             .weight(1f)
                             .fillMaxWidth(),
                     )
-                    Controls(state, Modifier.fillMaxWidth())
+                    Controls(
+                        state,
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = maxControlsHeight)
+                            .verticalScroll(rememberScrollState()),
+                    )
                 }
             }
             if (isSaving) SavingOverlay()
@@ -240,7 +255,9 @@ private fun Controls(state: EditorState, modifier: Modifier) {
     ) {
         Column(
             // The same height for all, so that the image stays in place.
-            modifier = Modifier.heightIn(min = CONTROLS_HEIGHT),
+            modifier = Modifier
+                .heightIn(min = CONTROLS_HEIGHT)
+                .widthIn(max = CONTROLS_WIDTH),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -298,6 +315,7 @@ private fun CropControls(state: EditorState) {
     StraightenDial(state, Modifier.padding(horizontal = 8.dp))
     Row(
         modifier = Modifier
+            .selectableGroup()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -306,6 +324,7 @@ private fun CropControls(state: EditorState) {
             ToggleButton(
                 checked = state.shape == shape,
                 onCheckedChange = { state.chooseShape(shape) },
+                modifier = Modifier.semantics { role = Role.RadioButton },
             ) { Text(labelOf(shape)) }
         }
     }
@@ -359,7 +378,12 @@ private fun SavingOverlay() {
             },
         contentAlignment = Alignment.Center,
     ) {
-        LoadingIndicator(Modifier.semantics { contentDescription = label })
+        LoadingIndicator(
+            Modifier.semantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
     }
 }
 

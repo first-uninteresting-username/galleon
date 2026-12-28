@@ -56,6 +56,22 @@ class EditStoreTest {
     }
 
     @Test
+    fun removingSeveralRecordsDeletesOnlyTheirOriginals() {
+        val store = EditStore(folder.root)
+        val (first, second) = List(2) { store.addOriginal("pixels".byteInputStream()) }
+        val copies = List(2) { record.copy(key = "content://media/copy$it", original = first) }
+        val other = record.copy(key = "content://media/other", original = second)
+        (copies + other + record).forEach(store::put)
+        assertEquals(mapOf(first to copies, second to listOf(other)), store.recordsByOriginal())
+
+        store.remove(copies.toSet())
+        assertFalse(store.originalFile(first).exists())
+        assertTrue(store.originalFile(second).exists())
+        // An edit whose original is stored elsewhere stays known.
+        assertEquals(record, store.find(record.key, "a.jpg", 100, 5))
+    }
+
+    @Test
     fun setsDamagedHistoryAside() {
         folder.newFile("edits.json").writeText("not json")
         assertNull(EditStore(folder.root).find(record.key, "a.jpg", 100, 5))
